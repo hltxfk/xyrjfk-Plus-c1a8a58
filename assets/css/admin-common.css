@@ -1,0 +1,92 @@
+/* ============================================================
+ * admin-common.css —— 商家后台工具栏模块统一样式
+ * 所有后台页面共用：改这一处，全站工具栏同步生效
+ *
+ * 结构约定：
+ *   <div class="admin-toolbar-wrap">
+ *       <h3>页面标题</h3>
+ *       <div class="admin-toolbar">
+ *           <select class="form-select form-select-sm" style="width:130px;">…</select>
+ *           <div class="input-group input-group-sm" style="width:200px;">
+ *               <input class="form-control" placeholder="搜…">
+ *               <button class="btn btn-outline-secondary"><i class="fas fa-search"></i></button>
+ *           </div>
+ *           <div class="vr"></div>
+ *           <button class="btn btn-primary btn-sm">…</button>
+ *       </div>
+ *   </div>
+ * ============================================================ */
+
+/* 外层：标题 + 工具条 */
+.admin-toolbar-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+/* 工具条：全宽白色圆角条 */
+.admin-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem;
+    background: #fff;
+    border-radius: 0.375rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+/* 控件不被 flex 压缩（防止下拉箭头被文字挤占） */
+.admin-toolbar > * {
+    flex: 0 0 auto;
+}
+
+/* ===== 高度统一：下拉框 / 输入框 / 按钮 / 图标按钮一律 32px ===== */
+.admin-toolbar .form-select,
+.admin-toolbar .form-control,
+.admin-toolbar .btn,
+.admin-toolbar .input-group {
+    height: 32px;
+    min-height: 32px;
+    font-size: 13px;
+}
+.admin-toolbar .form-select,
+.admin-toolbar .form-control {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+.admin-toolbar .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem 0.625rem;
+    white-space: nowrap;
+}
+.admin-toolbar .btn i {
+    line-height: 1;
+}
+
+/* 输入组（一体化搜索框）：输入框与按钮同高同框 */
+.admin-toolbar .input-group .form-control,
+.admin-toolbar .input-group .btn {
+    height: 32px;
+    min-height: 32px;
+}
+
+/* 下拉框右侧箭头预留空间，避免文字遮挡 */
+.admin-toolbar .form-select {
+    padding-right: 2.1rem;
+    background-position: right 0.55rem center;
+}
+
+/* 筛选区与操作按钮之间的竖线分隔 */
+.admin-toolbar .vr {
+    align-self: stretch;
+    height: auto;
+    min-height: 24px;
+    margin: 0 0.5rem;
+    opacity: 0.25;
+}
