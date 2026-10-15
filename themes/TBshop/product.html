@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="renderer" content="webkit">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>商品详情</title>
+    <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/all.min.css" rel="stylesheet">
+    <link href="/themes/TBshop/files/custom-theme.css" rel="stylesheet">
+    <link href="/files/xytext.css" rel="stylesheet">
+    <script src="/assets/qrcode.min.js"></script>
+    <script src="/themes/TBshop/files/common.js" defer></script>
+    <script src="/themes/TBshop/files/product-page.js" defer></script>
+    <script src="/assets/coupon.js" defer></script>
+</head>
+<body>
+
+    <header class="mobile-header d-lg-none" id="global-mobile-header"></header>
+    <div class="mobile-sidebar d-lg-none" id="mobile-sidebar"></div>
+    <div class="mobile-overlay d-lg-none" id="mobile-overlay" onclick="togglePanel('mobile-sidebar', 'mobile-overlay')"></div>
+    
+    <header class="tb-header d-none d-lg-block" id="global-pc-header"></header>
+
+
+    <div class="container mt-4">
+        <div class="row gx-3" id="main-content-row">
+            
+            <div class="col-lg-9">
+                
+                <div id="product-loading" class="text-center py-5 text-muted">
+                    <i class="fa fa-spinner fa-spin fa-2x"></i><br>加载商品信息...
+                </div>
+
+                <div id="product-content" style="display: none;">
+                    </div>
+
+            </div>
+
+            <div class="col-lg-3 d-none d-lg-block">
+                <div id="sidebar-wrapper"> 
+                    <div id="global-sidebar-right"></div>
+                </div> 
+            </div>
+        </div>
+    </div>
+
+
+    <footer class="site-footer" id="global-footer"></footer>
+
+    <nav class="mobile-bottom-nav d-lg-none" id="global-mobile-nav"></nav>
+
+    <script src="/assets/sticky-sidebar.min.js"></script>
+    <script src="/assets/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. 渲染公共布局 (传入 'product' 激活相关状态)
+            if (typeof renderCommonLayout === 'function') {
+                renderCommonLayout('product');
+            }
+
+            // 2. 商品逻辑通常由 product-page.js 自动接管
+            // 它应该监听了 DOMContentLoaded 并开始获取 URL 参数中的 id
+        });
+    </script>
+    
+</body>
+</html>

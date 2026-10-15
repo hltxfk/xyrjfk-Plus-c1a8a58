@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title></title>
+    <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/all.min.css" rel="stylesheet">
+    <link href="files/custom-default-bootstrap.css" rel="stylesheet">
+    <link href="files/xytext.css" rel="stylesheet">
+    <style>
+        .custom-page-container {
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            min-height: 60vh;
+        }
+        .custom-page-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            text-align: center;
+        }
+        
+        @media (max-width: 768px) {
+            .custom-page-container { padding: 20px 15px; }
+            .custom-page-title { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container my-4">
+        <div class="custom-page-container main-box">
+            <h1 class="custom-page-title" id="page-title">加载中...</h1>
+            <div class="custom-page-content" id="page-content">
+                <div class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>内容正在加载...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-lg-none" style="height: 60px;"></div>
+
+    <script src="/assets/jquery-3.6.0.min.js"></script>
+    <script src="/assets/bootstrap.bundle.min.js"></script>
+    <script src="files/header.js"></script>
+    <script src="files/footer.js"></script>
+    
+    <script>
+        $(document).ready(function() {
+            // 封装一个去后台获取全局配置并渲染头尾的函数
+            const renderSiteLayout = function() {
+                $.ajax({
+                    url: '/api/shop/config',
+                    method: 'GET',
+                    success: function(config) {
+                        const showSiteLogo = (config.show_site_logo == '1' || config.show_site_logo === true);
+                        const siteLogo = showSiteLogo ? (config.site_logo || '') : '';
+                        if (typeof renderHeader === 'function') {
+                            renderHeader(config.site_name || '', siteLogo, config.show_site_name);
+                        }
+                        if (typeof renderFooter === 'function') renderFooter();
+                    },
+                    error: function() {
+                        if (typeof renderHeader === 'function') renderHeader('', '', true);
+                        if (typeof renderFooter === 'function') renderFooter();
+                    }
+                });
+            };
+            // 立即并发执行获取配置，不等待后续的文章请求
+            renderSiteLayout();
+            // 获取 URL 参数中的 alias
+            const urlParams = new URLSearchParams(window.location.search);
+            const alias = urlParams.get('alias');
+
+            if (!alias) {
+                $('#page-title').text('参数错误');
+                $('#page-content').html('<div class="alert alert-danger text-center">访问链接不完整，缺少页面标识。</div>');
+                return;
+            }
+
+            // 请求数据
+            $.ajax({
+                url: `/api/shop/page/get?alias=${encodeURIComponent(alias)}`,
+                method: 'GET',
+                success: function(res) {
+                    if (res && res.title) {
+                        const siteNameStr = $('.global-site-name-target').text() || '';
+                        document.title = res.title + '-' + siteNameStr;
+                        $('#page-title').text(res.title);
+                        $('#page-content').html(res.content || '<p class="text-center text-muted">本页面暂无内容</p>');
+                        
+                        // 渲染通用的头尾
+                    } else {
+                        document.title = '页面不存在';
+                        $('#page-title').text('页面不存在');
+                        $('#page-content').html('<div class="text-center py-5"><i class="far fa-file-excel fs-1 text-muted mb-3"></i><p class="text-muted">抱歉，您访问的页面不存在或已被删除。</p><a href="/" class="btn btn-primary mt-3">返回首页</a></div>');
+                    }
+                },
+                error: function() {
+                    $('#page-title').text('加载失败');
+                    $('#page-content').html('<div class="alert alert-danger text-center">网络请求失败，请稍后重试。</div>');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

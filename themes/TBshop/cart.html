@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>购物车</title>
+    <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/all.min.css" rel="stylesheet">
+    <link href="/themes/TBshop/files/custom-theme.css" rel="stylesheet">
+    
+    <script src="/themes/TBshop/files/common.js" defer></script>
+    <script src="/themes/TBshop/files/cart-page.js" defer></script>
+    <script src="/assets/coupon.js" defer></script>
+
+    <style>
+        /* 支付方式选择框样式 (移植自 product.html 风格) */
+        .payment-option {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1px 6px;
+            height: 38px;
+            min-width: 38px;
+            font-size: 25px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            background: #fff;
+            transition: all 0.2s;
+        }
+        .payment-option:hover { border-color: #bbb; }
+        .payment-option.active { border-color: #dc3545; }
+        .payment-option img { height: 20px; width: auto; object-fit: contain; }
+
+        /* 右上角圆底白对勾 */
+        .payment-check-mark {
+            position: absolute;
+            top: -7px; right: -7px;
+            width: 16px; height: 16px;
+            background-color: #dc3545;
+            color: #fff;
+            border-radius: 50%;
+            font-size: 10px;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; transform: scale(0);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1;
+        }
+        .payment-option.active .payment-check-mark {
+            opacity: 1; transform: scale(1);
+        }
+        
+        /* 表单控件微调 */
+        .form-control::placeholder { color: #ccc; font-size: 12px; }
+        .form-control { font-size: 13px; border-color: #ccc; }
+        .form-control:focus { box-shadow: none; border-color: #ff5000; }
+
+        /* 数量加减器样式 */
+        .stepper {
+            display: flex;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+            width: 100px;
+            height: 28px;
+        }
+        .stepper-btn {
+            width: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            font-size: 12px;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        .stepper-btn:hover { background: #e9ecef; }
+        .stepper-input {
+            width: 44px;
+            border: none;
+            text-align: center;
+            font-size: 13px;
+            outline: none;
+            -moz-appearance: textfield; 
+        }
+        .stepper-input::-webkit-outer-spin-button,
+        .stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+        .pc-cart-title { font-size: 13px; color: #333; line-height: 1.4; margin-bottom: 4px; }
+        .pc-cart-sku { font-size: 12px; color: #999; }
+        .pc-item-img { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #eee; }
+
+        /* 移动端底部悬浮条 */
+        .cart-footer-bar {
+            z-index: 1030;
+            background: #fff;
+            border-top: 1px solid #f0f0f0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+            padding: 10px 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="mobile-header d-lg-none" id="global-mobile-header"></header>
+    <div class="mobile-sidebar d-lg-none" id="mobile-sidebar"></div>
+    <div class="mobile-overlay d-lg-none" id="mobile-overlay" onclick="togglePanel('mobile-sidebar', 'mobile-overlay')"></div>
+    <header class="tb-header d-none d-lg-block" id="global-pc-header"></header>
+
+    <div class="container mt-4">
+        <div class="row gx-3" id="main-content-row">
+            
+            <div class="col-lg-9">
+                
+                <div class="module-box d-none d-lg-block p-4" style="min-height: 400px;">
+                    <h6 class="mb-3 fw-bold text-dark"><i class="fa fa-shopping-cart me-2" style="color: var(--tb-orange);"></i>购物车</h6>
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="text-muted small bg-light">
+                                <th scope="col" width="40" class="ps-3">
+                                    <input class="form-check-input" type="checkbox" id="check-all-pc" onchange="toggleCheckAll(this)">
+                                </th>
+                                <th scope="col">商品信息</th>
+                                <th scope="col" width="100">单价</th>
+                                <th scope="col" width="120">数量</th>
+                                <th scope="col" width="100">小计</th>
+                                <th scope="col" width="60">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cart-list-pc"></tbody>
+                    </table>
+                </div>
+
+                <div class="d-lg-none mb-3">
+                    <div class="module-box mb-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h6 class="fw-bold mb-0 text-dark"><i class="fa fa-shopping-cart me-2" style="color: var(--tb-orange);"></i>购物车</h6>
+                            <span class="text-primary small" onclick="toggleEdit('mobile')" id="edit-btn-mobile">管理</span>
+                        </div>
+                    </div>
+                    
+                    <div id="cart-list-mobile" class="cart-list-mobile mb-3"></div>
+
+                    <div class="module-box">
+                        <h6 class="fw-bold border-bottom pb-2 mb-3">填写结算信息</h6>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label small text-muted">联系方式 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="contact-info-mobile" placeholder="请输入QQ/手机/邮箱">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small text-muted">查单密码 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="query-password-mobile" placeholder="请设置查单密码">
+                            </div>
+                            <div class="col-12 mt-3">
+                                <label class="form-label small text-muted mb-2">支付方式</label>
+                                <div class="d-flex align-items-center flex-wrap" id="cart-payment-list-mobile">
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-3 d-none d-lg-block">
+                <div id="sidebar-wrapper">
+                    <div class="sidebar-inner">
+                        
+                        <div class="module-box p-4">
+                            <h5 class="fw-bold border-bottom pb-3 mb-3">结算信息</h5>
+                            
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">联系方式 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="contact-info" placeholder="请输入QQ/手机/邮箱">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">查单密码 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="query-password" placeholder="请设置查单密码">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small text-muted mb-2">支付方式</label>
+                                <div class="d-flex align-items-center flex-wrap" id="cart-payment-list-pc">
+                                    <span class="spinner-border spinner-border-sm text-secondary"></span>
+                                </div>
+                            </div>
+
+                            <div class="border-top pt-3 mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <span class="small text-muted">已选 <span id="checkout-count-pc" class="text-dark fw-bold">0</span> 件</span>
+                                    <span class="text-danger fw-bold fs-5">¥<span id="total-price-pc">0.00</span></span>
+                                </div>
+                                <button class="btn btn-danger w-100 rounded-pill fw-bold shadow-sm" onclick="handleCheckout()">立即结算</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cart-footer-bar fixed-bottom d-flex align-items-center justify-content-between d-lg-none">
+        <div class="d-flex align-items-center">
+            <div class="form-check me-3 mb-0">
+                <input class="form-check-input" type="checkbox" id="check-all-mobile-footer" onchange="toggleCheckAll(this)">
+                <label class="form-check-label small" for="check-all-mobile-footer">全选</label>
+            </div>
+            <div>
+                <span class="small text-muted">合计:</span>
+                <span class="text-danger fw-bold fs-5">¥<span id="total-price-mobile">0.00</span></span>
+            </div>
+        </div>
+        <button class="btn btn-danger rounded-pill px-4 fw-bold shadow-sm" onclick="handleCheckout()" id="checkout-btn-mobile">
+            立即结算
+        </button>
+    </div>
+
+    <footer class="site-footer d-none d-lg-block" id="global-footer"></footer>
+    <nav class="mobile-bottom-nav d-lg-none" id="global-mobile-nav"></nav>
+
+    <script src="/assets/sticky-sidebar.min.js"></script>
+    <script src="/assets/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof renderCommonLayout === 'function') {
+                renderCommonLayout('cart');
+            }
+        });
+    </script>
+</body>
+</html>

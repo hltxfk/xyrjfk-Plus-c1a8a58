@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="renderer" content="webkit">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章详情</title>
+    <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/all.min.css" rel="stylesheet">
+    <link href="/files/custom-default-bootstrap.css" rel="stylesheet">
+    <link href="/files/xytext.css" rel="stylesheet">
+	 <style>
+        .custom-page-title {
+			font-size: 24px;
+		    font-weight: bold;
+		    color: #333;
+		    padding: 20px;
+		    border-bottom: 1px solid #eee;
+		    text-align: center;
+        }
+		.article-meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.75rem; 
+            color: #64748b;
+            margin-top: 0; 
+            margin-bottom: 1rem;
+        }
+        .meta-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+		 .meta-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+		 .back-link {
+		    display: inline-flex;
+		    align-items: center;
+		    font-size: 0.875rem;
+		    color: #475569;
+		    text-decoration: none;
+		    transition: color 0.2s;
+		}
+		 .sidebar-sticky {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 80px; 
+        }
+        @media (max-width: 768px) {
+            .custom-page-title { font-size: 20px; }
+        }
+		@media (max-width: 991px) {
+            .product-detail-grid {
+                display: block !important;
+            }
+            .detail-left {
+                width: 100% !important;
+                padding: 10px !important;
+            }
+            .custom-page-title { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container my-4" style="min-height: 60vh;">
+        <div class="product-detail-grid" style="grid-template-columns: 3fr 1fr;">
+                <article class="detail-left main-box p-4">           
+					<div class="article-header mx-auto max-w-4xl">
+						<div class="d-flex align-items-center text-muted" style="font-size: 13px;">
+							 <i class="fa fa-home me-1"></i> 
+							 <a href="/articles" class="text-decoration-none text-muted me-1">文章中心</a> 
+							 <span class="mx-1">/</span> 
+							 <span id="article-path-cat">加载中...</span>
+						</div>
+						<h1 class="custom-page-title" id="article-title">
+							<span class="loading-skeleton">正在加载文章...</span>
+						</h1>
+									<div class="article-meta-bar">
+										<div class="meta-left">
+										<span id="article-category">分类加载中...</span>
+										<span>·</span>
+										<span id="article-views-wrap" style="display:none;">
+											<i class="far fa-eye ms-1 me-1"></i> <span id="article-views">0</span>
+										</span>
+									</div>
+									<time id="article-time">----年--月--日</time>
+								</div>
+					</div>
+					<main class="article-main relative mx-auto max-w-4xl">
+						<div class="prose prose-slate max-w-none">				
+							<div id="article-content">
+								<div class="loading-skeleton">
+									<p style="height: 16px; background: #f1f5f9; margin-bottom: 12px; width: 100%; border-radius: 4px;"></p>
+									<p style="height: 16px; background: #f1f5f9; margin-bottom: 12px; width: 90%; border-radius: 4px;"></p>
+									<p style="height: 16px; background: #f1f5f9; margin-bottom: 12px; width: 95%; border-radius: 4px;"></p>
+								</div>
+							</div>
+						</div>
+					</main>
+					<div class="article-footer" style="font-size: 15px;">
+						<div class="relative mx-auto max-w-4xl">
+							<a class="back-link group" href="/articles">
+								<i class="fas fa-arrow-left"></i>
+								返回文章列表
+							</a>
+						</div>
+					</div>
+				</article>
+                <div class="card border-0 shadow-sm d-none d-lg-block sidebar-sticky">
+                    <div class="card-body">
+						<h5 class="card-title mb-3 fw-bold" style="font-size: 1rem; color: #1e293b; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+							文章分类
+						</h5>
+						<div class="list-group list-group-flush" id="sidebar-categories">
+							<div class="text-muted small py-2">加载中...</div>
+						</div>
+					</div>
+				</div>
+        </div>
+    </div>
+    <script src="/assets/jquery-3.6.0.min.js"></script>
+    <script src="/assets/bootstrap.bundle.min.js"></script>
+    <script src="/files/header.js"></script>
+    <script src="/files/footer.js"></script>
+    <script>
+        function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+        $(document).ready(function() {
+            // 1. 初始化页头 (主动获取后台配置)
+            initGlobalConfigAndHeader();
+            if (typeof renderFooter === 'function') {
+                renderFooter();
+            }
+            // 3. 加载文章内容
+            loadArticle();
+            loadSidebarCategories();
+        });
+
+        // 新增：主动获取全局配置并渲染 Header
+        function initGlobalConfigAndHeader() {
+            $.ajax({
+                url: '/api/shop/config',
+                method: 'GET',
+                success: function(res) {
+                    // 解析 API 返回的配置
+                    let config = {};
+                    if (res && res.data) config = res.data; // 适配不同 API 结构
+                    else config = res || {};
+					const siteName = config.site_name || 'XYRJ夏雨发卡';
+                    const showSiteLogo = (config.show_site_logo == '1' || config.show_site_logo === true);
+                    const siteLogo = showSiteLogo ? (config.site_logo || '') : '';
+                    const showName = config.show_site_name;
+                    // 调用 header.js 中的渲染函数
+                    if (typeof renderHeader === 'function') {
+                        renderHeader(siteName, siteLogo, showName);
+                    }
+                },
+                error: function() {
+                    // 获取失败时的兜底显示
+                    if (typeof renderHeader === 'function') {
+                        renderHeader('XYRJ夏雨发卡');
+                    }
+                }
+            });
+        }
+
+        async function loadArticle() {
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get('id');
+
+            if (!id) {
+                showError('参数错误，未找到文章 ID');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/shop/article/get?id=${id}`);
+                const data = await res.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+                renderArticle(data);
+
+            } catch (e) {
+                showError('网络错误，无法加载文章');
+                console.error(e);
+            }
+        }
+
+        function renderArticle(data) {
+            document.title = data.title + ' - 资讯中心';
+            $('#article-title').text(data.title);
+
+            const catName = data.category_name || '默认分类';
+            $('#article-category').text(catName);
+            $('#article-path-cat').text(catName);
+            const date = new Date(data.created_at * 1000);
+            const dateStr = date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+            $('#article-time').text(dateStr);
+
+            $('#article-views').text(data.view_count || 0);
+            $('#article-views-wrap').show();
+
+            $('#article-content').html(data.content);
+
+            // 移除正文内容中的 H1 标题，避免重复
+            $('#article-content h1').remove();
+
+            $('#article-content img').each(function() {
+                $(this).removeAttr('width').removeAttr('height').css({
+                    'width': '',
+                    'height': '',
+                    'max-width': '100%'
+                });
+            });
+        }
+
+        function showError(msg) {
+            $('#article-title').text('提示');
+            $('#article-content').html(`<div class="alert alert-danger my-4">${esc(msg)}</div>`);
+            $('#article-category').text('错误');
+            $('#article-time').text('');
+        }
+        // 新增：加载侧边栏分类数据
+        function loadSidebarCategories() {
+            $.ajax({
+                url: '/api/shop/article/categories',
+                method: 'GET',
+                success: function(res) {
+                    const box = $('#sidebar-categories');
+                    box.empty();
+                    if(res && Array.isArray(res) && res.length > 0) {
+                        res.forEach(c => {
+                            // 这里链接指向文章列表页
+                            box.append(`
+                                <a href="/articles?category_id=${esc(c.id)}" class="list-group-item list-group-item-action border-0 px-0 py-2 text-secondary" style="font-size: 0.95rem;">
+                                    <i class="fas fa-angle-right me-2 text-muted small"></i>${esc(c.name)}
+                                    
+                                </a>
+                            `);
+                        });
+                    } else {
+                        box.append('<div class="text-muted small">暂无分类</div>');
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

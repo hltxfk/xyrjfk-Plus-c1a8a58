@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章详情</title>
+    <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/all.min.css" rel="stylesheet">
+    <link href="/themes/TBshop/files/custom-theme.css" rel="stylesheet">
+    <link href="/files/xytext.css" rel="stylesheet">
+    <script src="/themes/TBshop/files/common.js" defer></script>
+</head>
+<body>
+
+    <header class="mobile-header d-lg-none" id="global-mobile-header"></header>
+    <div class="mobile-sidebar d-lg-none" id="mobile-sidebar"></div>
+    <div class="mobile-overlay d-lg-none" id="mobile-overlay" onclick="togglePanel('mobile-sidebar', 'mobile-overlay')"></div>
+    <header class="tb-header d-none d-lg-block" id="global-pc-header"></header>
+
+    <div class="container mt-4">
+        <div class="row gx-3" id="main-content-row">
+            <div class="col-lg-9">
+                
+                <div class="module-box p-0 overflow-hidden" style="min-height: 600px;">
+                    <div class="p-4 border-bottom bg-light bg-opacity-10">
+                        
+                        <div class="d-flex align-items-center text-muted mb-3" style="font-size: 13px;">
+                             <i class="fa fa-home me-1" style="position: relative; top: 0px;"></i> 
+                             <a href="/articles" class="text-decoration-none text-muted me-1">文章中心</a> 
+                             <span class="mx-1">/</span> 
+                             <span id="article-path-cat">加载中...</span>
+                        </div>
+
+                        <h4 class="fw-bold mb-3 mt-1 text-center" id="article-title">加载中...</h4>
+                        
+                        <div class="text-center text-muted d-flex justify-content-center align-items-center flex-wrap" style="font-size: 12px;">
+                            <span class="me-3"><i class="fa fa-calendar-alt me-1"></i> <span id="article-time">--</span></span>
+                            <span class="me-3"><i class="fa fa-folder me-1"></i> <span id="article-cat">--</span></span>
+                            <span><i class="fa fa-eye me-1"></i> <span id="article-views">--</span></span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-4 p-md-5">
+                        <div id="article-content">
+                            <div class="text-center py-5"><i class="fa fa-spinner fa-spin"></i></div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-4 border-top text-center">
+                        <a href="/articles" class="btn btn-outline-secondary btn-sm rounded-pill px-4">
+                            <i class="fa fa-angle-left me-1"></i> 返回文章列表
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="col-lg-3 d-none d-lg-block">
+                <div id="sidebar-wrapper"> 
+                    <div id="global-sidebar-right"></div>
+                </div> 
+            </div>
+        </div>
+    </div>
+
+    <footer class="site-footer" id="global-footer"></footer>
+    <nav class="mobile-bottom-nav d-lg-none" id="global-mobile-nav"></nav>
+
+    <script src="/assets/sticky-sidebar.min.js"></script>
+    <script src="/assets/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof renderCommonLayout === 'function') {
+                renderCommonLayout('article');
+            }
+            loadArticle();
+        });
+
+        async function loadArticle() {
+            const id = new URLSearchParams(window.location.search).get('id');
+            if (!id) {
+                document.getElementById('article-title').innerText = '参数错误';
+                return;
+            }
+            try {
+                const res = await fetch(`/api/shop/article/get?id=${id}`);
+                const data = await res.json();
+
+                if (data.error) {
+                     document.getElementById('article-title').innerText = '文章不存在';
+                     document.getElementById('article-content').innerHTML = `<div class="text-center py-5 text-muted">${esc(data.error)}</div>`;
+                     return;
+                }
+                // 填充左上角分类路径
+                const catName = data.category_name || '默认分类';
+                const pathCatEl = document.getElementById('article-path-cat');
+                if (pathCatEl) {
+                    pathCatEl.innerText = catName;
+                }
+                document.title = data.title;
+                document.getElementById('article-title').innerText = data.title;
+                document.getElementById('article-time').innerText = new Date(data.created_at * 1000).toLocaleDateString();
+                document.getElementById('article-cat').innerText = catName;
+                document.getElementById('article-views').innerText = data.view_count;
+                document.getElementById('article-content').innerHTML = data.content; // 注入富文本 HTML
+
+                document.querySelectorAll('#article-content img').forEach(img => {
+                    img.classList.add('img-fluid'); 
+                });
+
+            } catch (e) {
+                document.getElementById('article-title').innerText = '加载失败';
+                console.error(e);
+            }
+        }
+    </script>
+</body>
+</html>
