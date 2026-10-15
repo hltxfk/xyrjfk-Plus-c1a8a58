@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单管理 - 夏雨店铺系统</title>
+    <link rel="stylesheet" href="../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/admin-common.css">
+    <style>
+        /* ================== 全局样式 ================== */
+        body { 
+            display: none;
+            background-color: #f4f7f6; 
+            margin: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+        }
+        
+        /* 布局主容器 */
+        .admin-container { display: flex; min-height: 100vh; width: 100%; }
+
+        /* ================== 移动端专属顶栏 ================== */
+        .admin-mobile-header {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 50px;
+            background-color: #ffffff; border-bottom: 1px solid #ddd; padding: 0 15px;
+            z-index: 1001; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .admin-mobile-header .mobile-logo a { font-size: 18px; font-weight: bold; color: #333; text-decoration: none; }
+        #mobile-menu-toggle { background: none; border: none; font-size: 20px; color: #555; padding: 5px; }
+
+        /* ================== 遮罩层 ================== */
+        .admin-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); z-index: 1001; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .admin-overlay.is-visible { display: block; opacity: 1; }
+        
+        /* ================== 左侧侧边栏 (已同步 cards.html 样式) ================== */
+        .admin-sidebar {
+            width: 240px; background-color: #2c3e50; color: #ecf0f1;
+            position: fixed; height: 100%; left: 0; top: 0; z-index: 100; 
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column;
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-header {
+            padding: 20px; text-align: center; font-size: 20px; font-weight: bold;
+            border-bottom: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+        .sidebar-header a { color: #ecf0f1; text-decoration: none; }
+        .sidebar-menu-container { flex: 1; overflow-y: auto; }
+        .admin-sidebar ul { list-style: none; padding: 0; margin: 0; }
+        .admin-sidebar ul li a {
+            display: block; color: #bdc3c7; padding: 15px 20px;
+            text-decoration: none; border-left: 3px solid transparent;
+            transition: all 0.3s; font-size: 14px;
+        }
+        .admin-sidebar ul li a:hover { background-color: #34495e; color: #ffffff; }
+        /* 激活状态样式 */
+        .admin-sidebar ul li a.active { background-color: #e74c3c; color: #ffffff; border-left-color: #c0392b; }
+        .admin-sidebar ul li a i { margin-right: 10px; width: 20px; text-align: center; }
+        .sidebar-footer {
+            padding: 15px; text-align: center; font-size: 12px; color: #7f8c8d;
+            border-top: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+
+        /* ================== 右侧内容区域 ================== */
+        .admin-content {
+            margin-left: 240px; width: calc(100% - 240px); padding: 20px;
+            transition: margin-left 0.3s; font-size: 14px;
+        }
+        .admin-content h3 { font-size: 18px; font-weight: bold; margin-bottom: 20px; }
+        .logout-btn { color: #e74c3c !important; }
+
+        /* ================== Modal & UI 风格优化 ================== */
+        .modal-content {
+            border: none; box-shadow: 0 5px 15px rgba(0,0,0,0.15); font-size: 14px;
+        }
+        .modal-header {
+            border-bottom: 1px solid #eee; padding: 15px 20px; background-color: #f8f9fa;
+            border-top-left-radius: 4px; border-top-right-radius: 4px;
+        }
+        .modal-title { font-size: 16px; font-weight: bold; color: #333; }
+        .modal-body { padding: 20px; }
+        .modal-footer {
+            border-top: 1px solid #eee; padding: 12px 20px; background-color: #fff;
+        }
+        .form-label { font-weight: 500; margin-bottom: 6px; color: #333; }
+        .form-control, .form-select {
+            font-size: 14px; padding: 8px 10px; border-color: #ddd; border-radius: 4px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #409EFF; box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+        .btn-primary { background-color: #409EFF; border-color: #409EFF; }
+        .btn-primary:hover { background-color: #66b1ff; border-color: #66b1ff; }
+
+        /* 订单状态标签 */
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+        .status-paid { background-color: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
+        .status-pending { background-color: #fdf6ec; color: #e6a23c; border: 1px solid #faecd8; }
+        .status-closed { background-color: #f4f4f5; color: #909399; border: 1px solid #e9e9eb; }
+
+        /* ================== 响应式适配 ================== */
+        @media (max-width: 800px) {
+            .admin-mobile-header { display: flex; }
+            .admin-sidebar { left: -240px; z-index: 1002; }
+            .admin-sidebar.is-visible { left: 0; }
+            .admin-content { margin-left: 0; width: 100%; padding-top: 70px; }
+        }
+    </style>
+    <script>
+        if(!localStorage.getItem('ADMIN_TOKEN')) {
+            window.location.replace('/admin/index.html');
+        }
+    </script>
+</head>
+<body>
+
+<script src="../config.js"></script>
+
+<div class="admin-mobile-header">
+    <div class="mobile-logo"><a href="#">夏雨店铺系统</a></div>
+    <button id="mobile-menu-toggle"><i class="fas fa-bars"></i></button>
+</div>
+<div class="admin-overlay"></div>
+
+<div class="admin-container">
+    <div class="admin-sidebar" id="sidebar">
+        <div class="sidebar-header"><a href="/admin/dashboard.html">XYRJ Faka</a></div>
+        <div class="sidebar-menu-container">
+            <ul>
+                <li><a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> 仪表盘</a></li>
+                <li><a href="/admin/categories.html"><i class="fas fa-folder"></i> 商品分类</a></li>
+                <li><a href="/admin/products.html"><i class="fas fa-box"></i> 商品管理</a></li>
+                <li><a href="/admin/cards.html"><i class="fas fa-ticket-alt"></i> 卡密管理</a></li>
+                <li><a href="/admin/orders.html" class="active"><i class="fas fa-shopping-cart"></i> 订单管理</a></li>
+                <li><a href="/admin/members.html"><i class="fas fa-users"></i> 会员管理</a></li>
+                <li><a href="/admin/coupons.html"><i class="fas fa-gift"></i> 优惠券</a></li>
+                <li><a href="/admin/payments.html"><i class="fas fa-credit-card"></i> 支付设置</a></li>
+                <li><a href="/admin/article_categories.html"><i class="fas fa-tags"></i> 文章分类</a></li>
+                <li><a href="/admin/articles.html"><i class="fas fa-newspaper"></i> 文章管理</a></li>
+                <li><a href="/admin/settings.html"><i class="fas fa-cog"></i> 系统设置</a></li>
+                <li><a href="/admin/pages.html"><i class="fas fa-file-alt"></i> 页面管理</a></li>
+                <li><a href="/admin/images.html"><i class="fas fa-images"></i> 图片管理</a></li>
+                <li><a href="javascript:logout()" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出登录</a></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">夏雨店铺系统 Version <span id="app-version">...</span></div>
+    </div>
+
+    <div class="admin-content">
+        <div class="admin-toolbar-wrap">
+            <h3>订单管理</h3>
+            <div class="admin-toolbar">
+                <select class="form-select form-select-sm" id="filter-status" style="width: 130px;" onchange="loadOrders()">
+                    <option value="">所有状态</option>
+                    <option value="0">待支付</option>
+                    <option value="1">待发货</option>
+                    <option value="2">已完成</option>
+                </select>
+                <div class="input-group input-group-sm" style="width: 250px;">
+                    <input type="text" class="form-control" id="search-input" placeholder="搜索订单号/联系方式..." onkeypress="if(event.keyCode==13) loadOrders()">
+                    <button class="btn btn-outline-secondary" type="button" onclick="loadOrders()"><i class="fas fa-search"></i></button>
+                </div>
+                
+                <div class="vr mx-2"></div>
+                
+                <button class="btn btn-danger btn-sm" id="batch-delete-btn" onclick="batchDelete()" style="display: none;">
+                    <i class="fas fa-trash"></i> 删除 (<span id="selected-count">0</span>)
+                </button>
+            </div>
+        </div>
+        
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle mb-0" style="font-size: 14px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 40px; text-align: center;"><input class="form-check-input" type="checkbox" id="select-all"></th>
+                                <th>订单号</th>
+                                <th>商品名称</th>
+                                <th>金额</th>
+                                <th>优惠券</th>
+                                <th>联系方式</th>
+                                <th>状态</th>
+                                <th>时间</th>
+                                <th style="width: 140px; text-align: center;" class="text-nowrap">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="order-list"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2" id="pagination-container" style="display:none;">
+                 <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted" style="font-size: 13px;">共 <span id="total-count">0</span> 条 (每页50条)</span>
+                </div>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item"><button class="page-link" onclick="changePage(-1)" id="btn-prev">上一页</button></li>
+                        <li class="page-item disabled"><span class="page-link" id="page-num">1</span></li>
+                        <li class="page-item"><button class="page-link" onclick="changePage(1)" id="btn-next">下一页</button></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+        
+    </div>
+</div>
+
+<div class="modal fade" id="viewModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">订单详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>系统单号:</strong> <span id="v-out-trade-no"></span></li>
+                    <li class="list-group-item"><strong>支付单号:</strong> <span id="v-trade-no"></span></li>
+                    <li class="list-group-item"><strong>商品名称:</strong> <span id="v-product-name"></span></li>
+                    <li class="list-group-item"><strong>商品规格:</strong> <span id="v-variant-name"></span></li>
+                    <li class="list-group-item"><strong>购买数量:</strong> <span id="v-quantity"></span></li>
+                    <li class="list-group-item"><strong>订单总价:</strong> <span id="v-price" class="text-danger fw-bold"></span></li>
+                    <li class="list-group-item"><strong>支付方式:</strong> <span id="v-payment"></span></li>
+                    <li class="list-group-item"><strong>联系方式:</strong> <span id="v-contact"></span></li>
+                    <li class="list-group-item"><strong>查单密码:</strong> <span id="v-query-password"></span></li>
+                    <li class="list-group-item"><strong>下单时间:</strong> <span id="v-create-time"></span></li>
+                    <li class="list-group-item"><strong>支付时间:</strong> <span id="v-pay-time"></span></li>
+                    <li class="list-group-item">
+                        <strong>卡密信息:</strong>
+                        <div class="mt-2 p-2 bg-primary-subtle rounded text-break" id="v-cards" style="font-family: monospace; white-space: pre-wrap;"></div>
+                    </li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑订单</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="e-id">
+                <div class="mb-3">
+                    <label class="form-label">订单状态</label>
+                    <select class="form-select" id="e-status">
+                        <option value="0">待支付 (Pending)</option>
+                        <option value="1">待发货 (Pending Delivery)</option>
+                        <option value="2">已完成 (Completed)</option>
+                        <option value="-1">已关闭/过期 (Closed)</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">联系方式</label>
+                    <input type="text" class="form-control" id="e-contact">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">卡密信息 (一行一个)</label>
+                    <textarea class="form-control" id="e-cards" rows="4" placeholder="在此输入卡密信息用于手动发货..."></textarea>
+                </div>
+                <div class="alert alert-warning" style="font-size: 12px;">
+                    <i class="fas fa-exclamation-triangle"></i> 注意：手动发货请直接在此填写卡密，并将状态改为“已完成(Completed)”然后保存即可。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveOrder()">保存修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // 权限与配置
+    const TOKEN = localStorage.getItem('ADMIN_TOKEN');
+    
+    // 版本显示
+    if (window.SITE_CONFIG && window.SITE_CONFIG.version) {
+        document.getElementById('app-version').innerText = window.SITE_CONFIG.version;
+    }
+
+    // 退出登录函数 (补充)
+    function logout() {
+        if(confirm('确定要退出登录吗？')) {
+            localStorage.removeItem('ADMIN_TOKEN');
+            window.location.href = '/admin/index.html';
+        }
+    }
+
+    async function api(path, options = {}) {
+        options.headers = { ...options.headers, 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
+        try { 
+            const res = await fetch('/api/admin/' + path, options); 
+            if(res.status === 401) { 
+                localStorage.removeItem('ADMIN_TOKEN'); 
+                window.location.replace('/admin/index.html'); 
+                return {}; 
+            } 
+            document.body.style.display = 'block'; 
+            return res.json(); 
+        } catch(e) { 
+            console.error(e); 
+            document.body.style.display = 'block';
+            return {}; 
+        }
+    }
+
+    // 页面逻辑
+    const viewModal = new bootstrap.Modal(document.getElementById('viewModal'));
+    const editModal = new bootstrap.Modal(document.getElementById('editModal'));
+    let allOrders = [];
+    let currentPage = 1;
+    let hasMore = true;
+
+    async function loadOrders(page = 1) {
+        currentPage = page;
+        const tbody = document.getElementById('order-list');
+        if(page === 1) tbody.innerHTML = '<tr><td colspan="9" class="text-center"><div class="spinner-border spinner-border-sm"></div> 加载中...</td></tr>';
+        
+        const search = document.getElementById('search-input').value;
+        // 假设API分页每页50条
+        const status = document.getElementById('filter-status').value;
+        const res = await api(`orders/list?page=${page}&limit=50&search=${encodeURIComponent(search)}&status=${status}`);
+        
+        const list = Array.isArray(res) ? res : (res.data || []);
+        if (page === 1) { allOrders = list; tbody.innerHTML = ''; } 
+        else { allOrders = list; tbody.innerHTML = ''; } // 翻页逻辑
+
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">暂无订单</td></tr>';
+            document.getElementById('pagination-container').style.display = 'none';
+            return;
+        }
+
+        // 简易前端分页处理 (如果后端未完全实现分页)
+        document.getElementById('pagination-container').style.display = 'flex';
+        document.getElementById('total-count').innerText = list.length >= 50 ? '50+' : list.length;
+        document.getElementById('page-num').innerText = page;
+        
+        // 按钮状态
+        document.getElementById('btn-prev').parentElement.classList.toggle('disabled', page <= 1);
+        document.getElementById('btn-next').parentElement.classList.toggle('disabled', list.length < 50);
+
+        const html = list.map(o => {
+            let statusBadge = '<span class="status-badge status-closed">未知</span>';
+            if(o.status == 1) statusBadge = '<span class="status-badge status-pending" style="color: #fff; background-color: #dc3545; border-color: #dc3545;">待发货</span>';
+            else if(o.status == 0) statusBadge = '<span class="status-badge status-pending">待支付</span>';
+            else if(o.status == 2) statusBadge = '<span class="status-badge status-paid">已完成</span>';
+            else if(o.status == -1) statusBadge = '<span class="status-badge status-closed">已关闭</span>';
+
+            const createTimeStr = o.created_at ? new Date(o.created_at * 1000).toLocaleString() : '-';
+            const safeContact = (o.contact || '-').replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            return `
+            <tr>
+                <td style="text-align: center;"><input class="form-check-input o-check" type="checkbox" value="${o.id}" onchange="updateBatchBtn()"></td>
+                <td><small>${o.id}</small></td>
+                <td><div class="text-truncate" style="max-width: 150px;" title="${o.product_name}">${o.product_name}</div></td>
+                <td>￥${o.total_amount || o.price}</td>
+                <td class="small">${o.coupon_code ? `${o.coupon_code} <span class="text-danger">-￥${Number(o.coupon_discount || 0).toFixed(2)}</span>` : '<span class="text-muted">-</span>'}</td>
+                <td>${safeContact}</td>
+                <td>${statusBadge}</td>
+                <td><small>${createTimeStr}</small></td>
+                <td style="text-align: center;">
+                    <button class="btn btn-sm btn-outline-info border-0" onclick="viewOrder('${o.id}')" title="详情"><i class="fas fa-eye"></i></button>
+                    <button class="btn btn-sm btn-outline-primary border-0" onclick="openEditModal('${o.id}')" title="编辑"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-outline-danger border-0 ms-1" onclick="deleteOrder('${o.id}')" title="删除"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+
+        tbody.innerHTML = html;
+        document.getElementById('select-all').checked = false; 
+        updateBatchBtn();
+    }
+
+    function changePage(delta) {
+        const newPage = currentPage + delta;
+        if (newPage < 1) return;
+        loadOrders(newPage);
+    }
+
+    // 查看详情
+    function viewOrder(id) {
+        const o = allOrders.find(x => x.id === id);
+        if(!o) return;
+        
+        document.getElementById('v-out-trade-no').innerText = o.id;
+        document.getElementById('v-trade-no').innerText = o.trade_no || '-';
+        document.getElementById('v-product-name').innerText = o.product_name;
+        document.getElementById('v-variant-name').innerText = o.variant_name || '-';
+        document.getElementById('v-quantity').innerText = o.quantity || 1;
+        document.getElementById('v-price').innerText = '￥' + (o.total_amount || o.price) + (o.coupon_code ? '（券 ' + o.coupon_code + ' -￥' + Number(o.coupon_discount || 0).toFixed(2) + '）' : '');
+        document.getElementById('v-payment').innerText = o.payment_method || 'Unknown';
+        document.getElementById('v-contact').innerText = o.contact || '-';
+        document.getElementById('v-query-password').innerText = o.query_password || '-';
+        
+        document.getElementById('v-create-time').innerText = o.created_at ? new Date(o.created_at * 1000).toLocaleString() : '-';
+        document.getElementById('v-pay-time').innerText = o.paid_at ? new Date(o.paid_at * 1000).toLocaleString() : '-';
+        
+        const cardsDiv = document.getElementById('v-cards');
+        if (o.status >= 1 && o.cards_sent) {
+            try {
+                const cards = JSON.parse(o.cards_sent);
+                if(Array.isArray(cards)) {
+                    cardsDiv.innerText = cards.join('\n');
+                } else {
+                    cardsDiv.innerText = JSON.stringify(cards, null, 2);
+                }
+            } catch(e) {
+                cardsDiv.innerText = o.cards_sent;
+            }
+            cardsDiv.style.display = 'block';
+        } else {
+            cardsDiv.innerText = '无卡密信息或未支付';
+            cardsDiv.style.display = 'block';
+        }
+        
+        viewModal.show();
+    }
+
+    // 编辑订单
+    function openEditModal(id) {
+        const o = allOrders.find(x => x.id === id);
+        if(!o) return;
+        document.getElementById('e-id').value = o.id;
+        document.getElementById('e-status').value = o.status;
+        document.getElementById('e-contact').value = o.contact || '';
+        
+        // 解析已经存在的卡密
+        let cardsVal = '';
+        if (o.cards_sent && o.cards_sent !== '[]' && o.cards_sent !== 'null') {
+            try {
+                let parsed = JSON.parse(o.cards_sent);
+                cardsVal = Array.isArray(parsed) ? parsed.join('\n') : parsed;
+            } catch(e) {
+                cardsVal = o.cards_sent; // 若不是JSON，直接填入
+            }
+        }
+        document.getElementById('e-cards').value = cardsVal;
+        
+        editModal.show();
+    }
+
+    async function saveOrder() {
+        const id = document.getElementById('e-id').value;
+        const status = parseInt(document.getElementById('e-status').value);
+        const contact = document.getElementById('e-contact').value;
+        const cards_sent = document.getElementById('e-cards').value; // 获取卡密
+        
+        const res = await api('order/save', { 
+            method: 'POST', 
+            body: JSON.stringify({ id, status, contact, cards_sent }) 
+        });
+        
+        if(res.success) {
+            editModal.hide();
+            loadOrders(currentPage);
+        } else {
+            alert('保存失败: ' + (res.error || '未知错误'));
+        }
+    }
+
+    // 批量删除
+    document.getElementById('select-all').addEventListener('change', function() {
+        const isChecked = this.checked;
+        document.querySelectorAll('.o-check').forEach(cb => { cb.checked = isChecked; });
+        updateBatchBtn();
+    });
+    function updateBatchBtn() {
+        const selectedCount = document.querySelectorAll('.o-check:checked').length;
+        const btn = document.getElementById('batch-delete-btn');
+        document.getElementById('selected-count').innerText = selectedCount;
+        btn.style.display = selectedCount > 0 ? 'inline-block' : 'none';
+    }
+    async function batchDelete() {
+        const ids = Array.from(document.querySelectorAll('.o-check:checked')).map(cb => cb.value);
+        if (ids.length === 0) return;
+        if (!confirm(`确定要删除选中的 ${ids.length} 个订单吗？此操作不可恢复。`)) return;
+        const btn = document.getElementById('batch-delete-btn');
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 删除中...';
+        try {
+            await Promise.all(ids.map(id => api('order/delete', { method: 'POST', body: JSON.stringify({ id }) })));
+            alert('批量删除完成'); 
+        } catch (error) { 
+            alert('部分删除失败'); 
+        } finally { 
+            btn.disabled = false; 
+            // 【新增】恢复按钮结构防崩溃
+            btn.innerHTML = '<i class="fas fa-trash"></i> 删除 (<span id="selected-count">0</span>)';
+            loadOrders(currentPage); 
+        }
+    }
+    
+    // 单个删除
+    async function deleteOrder(id) {
+        if (!confirm('确定要删除此订单吗？此操作不可恢复。')) return;
+        const res = await api('order/delete', { method: 'POST', body: JSON.stringify({ id }) });
+        if (res.success) {
+            loadOrders(currentPage);
+        } else {
+            alert('删除失败: ' + (res.error || '未知错误'));
+        }
+    }
+
+    // 移动端菜单切换 (补全 cards.html 的逻辑)
+    const mobileBtn = document.getElementById('mobile-menu-toggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.querySelector('.admin-overlay');
+    function toggleMenu() {
+        sidebar.classList.toggle('is-visible');
+        overlay.classList.toggle('is-visible');
+        const icon = mobileBtn.querySelector('i');
+        icon.classList.toggle('fa-bars'); icon.classList.toggle('fa-times');
+    }
+    mobileBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+    overlay.addEventListener('click', toggleMenu);
+
+    loadOrders(1);
+</script>
+<script src="/admin/backup.js" data-module="orders" data-label="订单管理"></script>
+</body>
+</html>

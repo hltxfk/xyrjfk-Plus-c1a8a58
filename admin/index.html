@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录 - XYFK后台</title>
+    <link rel="stylesheet" href="../assets/css/bootstrap.min.css" >
+    <style>
+        body { background-color: #f5f5f5; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        #login-wrapper {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #f5f5f5;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+        .login-container {
+            width: 100%; max-width: 380px; box-sizing: border-box; padding: 40px;
+            background-color: #fff; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-radius: 8px; text-align: center; margin: 0 16px;
+        }
+        .login-header { margin-bottom: 15px; }
+        .login-header h1 { margin: 0; font-size: 24px; color: #333; }
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-control {
+            display: block; width: 100%; padding: 6px 12px; font-size: 14px;
+            line-height: 1.42857143; color: #555; background-color: #fff;
+            background-image: none; border: 1px solid #ccc; border-radius: 4px;
+            box-shadow: inset 0 1px 1px rgba(0,0,0,.075);
+            transition: border-color ease-in-out .15s,box-shadow ease-in-out .15s;
+        }
+        .form-control:focus,.form-select:focus{border-color:#409eff!important;outline:0!important;box-shadow:0 0 0 2px rgba(64,158,255,.2)!important}
+        .xyrj-primary { color: #fff; background-color: #409EFF; }
+        .xyrj-primary:hover { background-color: #3390ff; color: #fff; }
+        .xyrj-login {
+            width: 100%; padding: 6px 12px; font-size: 14px; line-height: 1.42857143;
+            border: 1px solid transparent; border-radius: 4px; cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .footer-link { margin-top: 10px; text-align: right; font-size: 13px; color: #777; }
+        .footer-link a { color: #409EFF; text-decoration: none; }
+        /* [新增] 登录框底部标语（原“完全免费博客”→“Powered by XYRJ-Faka”） */
+        .login-tagline { text-align: center; color: #686a69ba; font-size: 13px; margin: 30px 16px; }
+    </style>
+</head>
+<body>
+
+<div id="login-wrapper">
+    <div class="login-container">
+        <div class="login-header"><!--XYRJ_LOGIN_HEADER--></div>
+        <div class="form-group">
+            <input type="text" id="user" class="form-control" placeholder="请输入用户名" required>
+        </div>
+        <div class="form-group">
+            <input type="password" id="pass" class="form-control" placeholder="请输入密码" required>
+        </div>
+        <div id="captcha-container" class="form-group" style="display: none; align-items: center; justify-content: space-between;">
+            <input type="text" id="captcha" class="form-control" placeholder="请输入右侧验证码" style="width: 55%;" autocomplete="off">
+            <div id="captcha-img" style="cursor: pointer; width: 40%; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 4px; overflow: hidden;" title="看不清？点击刷新"></div>
+        </div>
+        <div id="turnstile-container" class="form-group" style="display: none; justify-content: center;"></div>
+        <button onclick="login()" class="xyrj-primary xyrj-login">登录</button>
+        <div class="footer-link">
+            <a href="/">&larr; 返回商城首页</a>
+        </div>
+    </div>
+    <!-- [新增] 底部标语（原“这是一个基于 Cloudflare 搭建的完全免费博客！”） -->
+    <div class="login-tagline">Powered by XYRJ-Faka</div>
+</div>
+
+<script>
+    function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+    // 检查 Token
+    if(localStorage.getItem('ADMIN_TOKEN')) window.location.href = '/admin/dashboard.html';
+    let currentCaptchaHash = '';
+    let currentCaptchaExpire = 0;
+    function applyCaptcha(data) {
+        if (!data) return;
+        document.getElementById('captcha-img').innerHTML = data.svg;
+        currentCaptchaHash = data.hash;
+        currentCaptchaExpire = data.expire; // 记录后端发来的过期时间
+    }
+    async function loadCaptcha() {
+        try {
+            const res = await fetch('/api/admin/captcha');
+            applyCaptcha(await res.json());
+        } catch (e) { console.error('验证码加载失败'); }
+    }
+    // [提速] 验证码与站点配置并行拉取：不再嵌套在 config 的 .then() 内，省掉一整轮串行等待
+    const configPromise = fetch('/api/shop/config').then(res => res.json());
+    const captchaPromise = fetch('/api/admin/captcha').then(res => res.json()).catch(() => null);
+    configPromise.then(config => {
+        const header = document.querySelector('.login-header');
+        // Logo：服务端已直出则跳过，避免重复渲染/闪烁；否则用配置兜底渲染
+        if (!header.querySelector('img, h1')) {
+            if (config.site_logo) {
+                header.innerHTML = `<img src="${esc(config.site_logo)}" alt="Logo" style="max-height: 47px; max-width: 100%; ">`;
+            } else {
+                const title = config.site_name || 'XYRJFK后台登录';
+                header.innerHTML = `<h1 style="margin: 0; font-size: 24px; color: #333;">${esc(title)}</h1>`;
+            }
+        }
+        // --- 渲染 Turnstile 模块 ---
+        if (config.admin_turnstile_active === '1' && config.turnstile_site_key) {
+            document.getElementById('turnstile-container').style.display = 'flex';
+            const script = document.createElement('script');
+            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+            script.async = true; script.defer = true;
+            document.head.appendChild(script);
+            setTimeout(() => { turnstile.render('#turnstile-container', { sitekey: config.turnstile_site_key }); }, 500);
+        }
+        // --- 验证码开关（可开关细节处理）---
+        if (config.admin_captcha_active === '1') {
+            document.getElementById('captcha-container').style.display = 'flex';
+            document.getElementById('captcha-img').onclick = loadCaptcha;
+            captchaPromise.then(applyCaptcha); // 直接复用并行拉到的验证码，无需二次请求
+        } else {
+            // 后台已关闭图形验证码：丢弃并行拉到的验证码、保持容器隐藏
+            document.getElementById('captcha-container').style.display = 'none';
+        }
+    }).catch(e => {
+        document.querySelector('.login-header').innerHTML = `<h1 style="margin: 0; font-size: 24px; color: #333;">XYRJFK后台登录</h1>`;
+    });
+
+    async function login() {
+        const user = document.getElementById('user').value;
+        const pass = document.getElementById('pass').value;
+        const captchaText = document.getElementById('captcha') ? document.getElementById('captcha').value : '';
+        const turnstileToken = typeof turnstile !== 'undefined' ? turnstile.getResponse() : '';
+        const btn = document.querySelector('.xyrj-login');
+        
+        if(!user || !pass) { alert("请输入用户名和密码"); return; }
+
+        btn.disabled = true;
+        btn.innerText = "登录中...";
+
+        try {
+            const res = await fetch('/api/admin/login', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ user, pass, captchaText, captchaHash: currentCaptchaHash, captchaExpire: currentCaptchaExpire, turnstileToken })
+            });
+            const data = await res.json();
+            
+            if(data.token) {
+                localStorage.setItem('ADMIN_TOKEN', data.token);
+                window.location.href = '/admin/dashboard.html';
+            } else {
+                alert(data.error || '登录失败');
+                btn.disabled = false;
+                btn.innerText = "登录";
+                if (typeof turnstile !== 'undefined') turnstile.reset(); // 刷新 Turnstile
+                if (document.getElementById('captcha-container').style.display !== 'none') loadCaptcha(); // 刷新图形验证码
+            }
+        } catch(e) { 
+            alert('网络错误，请稍后重试'); 
+            btn.disabled = false;
+            btn.innerText = "登录";
+        }
+    }
+    
+    // 回车登录
+    document.addEventListener('keydown', function(e){
+        if(e.key === 'Enter') login();
+    });
+</script>
+</body>
+</html>

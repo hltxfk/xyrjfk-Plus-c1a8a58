@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统设置 - 夏雨店铺系统</title>
+    <link rel="stylesheet" href="../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/admin-common.css">
+    <link rel="stylesheet" href="../assets/css/all.min.css">
+    <style>
+        /* ================== 全局样式 ================== */
+        body { 
+			display: none;
+            background-color: #f4f7f6; 
+            margin: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+        }
+        
+        /* 布局主容器 */
+        .admin-container { display: flex; min-height: 100vh; width: 100%; }
+
+        /* ================== 移动端专属顶栏 ================== */
+        .admin-mobile-header {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 50px;
+            background-color: #ffffff; border-bottom: 1px solid #ddd; padding: 0 15px;
+            z-index: 1001; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .admin-mobile-header .mobile-logo a { font-size: 18px; font-weight: bold; color: #333; text-decoration: none; }
+        #mobile-menu-toggle { background: none; border: none; font-size: 20px; color: #555; padding: 5px; }
+
+        /* ================== 遮罩层 ================== */
+        .admin-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); z-index: 1001; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .admin-overlay.is-visible { display: block; opacity: 1; }
+        
+        /* ================== 左侧侧边栏 ================== */
+        .admin-sidebar {
+            width: 240px; background-color: #2c3e50; color: #ecf0f1;
+            position: fixed; height: 100%; left: 0; top: 0; z-index: 100; 
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column;
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-header {
+            padding: 20px; text-align: center; font-size: 20px; font-weight: bold;
+            border-bottom: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+        .sidebar-header a { color: #ecf0f1; text-decoration: none; }
+        .sidebar-menu-container { flex: 1; overflow-y: auto; }
+        .admin-sidebar ul { list-style: none; padding: 0; margin: 0; }
+        .admin-sidebar ul li a {
+            display: block; color: #bdc3c7; padding: 15px 20px;
+            text-decoration: none; border-left: 3px solid transparent;
+            transition: all 0.3s; font-size: 14px;
+        }
+        .admin-sidebar ul li a:hover { background-color: #34495e; color: #ffffff; }
+        .admin-sidebar ul li a.active { background-color: #e74c3c; color: #ffffff; border-left-color: #c0392b; }
+        .admin-sidebar ul li a i { margin-right: 10px; width: 20px; text-align: center; }
+        .sidebar-footer {
+            padding: 15px; text-align: center; font-size: 12px; color: #7f8c8d;
+            border-top: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+
+        /* ================== 右侧内容区域 ================== */
+        .admin-content {
+            margin-left: 240px; width: calc(100% - 240px); padding: 20px;
+            transition: margin-left 0.3s; font-size: 14px;
+        }
+        .admin-content h3 { font-size: 18px; font-weight: bold; margin-bottom: 20px; }
+        .logout-btn { color: #e74c3c !important; }
+
+        /* ================== 设置页面专属样式 ================== */
+        .card { border: none; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-size: 14px; }
+        .card-header { background-color: #f8f9fa; border-bottom: 1px solid #eee; font-weight: 600; padding: 15px 20px; }
+        .form-label { font-weight: 500; margin-bottom: 6px; color: #333; }
+        .form-control, .form-select {
+            font-size: 14px; padding: 8px 10px; border-color: #ddd; border-radius: 4px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #409EFF; box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+        .btn-primary { background-color: #409EFF; border-color: #409EFF; }
+        .btn-primary:hover { background-color: #66b1ff; border-color: #66b1ff; }
+        
+        /* 数据库管理卡片特别样式 */
+        .db-card .card-header { background-color: #fff3cd; color: #856404; border-bottom-color: #ffeeba; }
+
+        /* ================== 响应式适配 ================== */
+        @media (max-width: 800px) {
+            .admin-mobile-header { display: flex; }
+            .admin-sidebar { left: -240px; z-index: 1002; }
+            .admin-sidebar.is-visible { left: 0; }
+            .admin-content { margin-left: 0; width: 100%; padding-top: 70px; }
+        }
+    </style>
+	<script>
+        if(!localStorage.getItem('ADMIN_TOKEN')) {
+            window.location.replace('/admin/index.html');
+        }
+    </script>
+</head>
+<body>
+
+<script src="../config.js"></script>
+
+<div class="admin-mobile-header">
+    <div class="mobile-logo"><a href="#">夏雨店铺系统</a></div>
+    <button id="mobile-menu-toggle"><i class="fas fa-bars"></i></button>
+</div>
+<div class="admin-overlay"></div>
+
+<div class="admin-container">
+    <div class="admin-sidebar" id="sidebar">
+        <div class="sidebar-header"><a href="/admin/dashboard.html">XYRJ Faka</a></div>
+        <div class="sidebar-menu-container">
+            <ul>
+                <li><a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> 仪表盘</a></li>
+                <li><a href="/admin/categories.html"><i class="fas fa-folder"></i> 商品分类</a></li>
+                <li><a href="/admin/products.html"><i class="fas fa-box"></i> 商品管理</a></li>
+                <li><a href="/admin/cards.html"><i class="fas fa-ticket-alt"></i> 卡密管理</a></li>
+                <li><a href="/admin/orders.html"><i class="fas fa-shopping-cart"></i> 订单管理</a></li>
+                <li><a href="/admin/members.html"><i class="fas fa-users"></i> 会员管理</a></li>
+                <li><a href="/admin/coupons.html"><i class="fas fa-gift"></i> 优惠券</a></li>
+                <li><a href="/admin/payments.html"><i class="fas fa-credit-card"></i> 支付设置</a></li>
+                <li><a href="/admin/article_categories.html"><i class="fas fa-tags"></i> 文章分类</a></li>
+                <li><a href="/admin/articles.html"><i class="fas fa-newspaper"></i> 文章管理</a></li>
+                <li><a href="/admin/settings.html" class="active"><i class="fas fa-cog"></i> 系统设置</a></li>
+				<li><a href="/admin/pages.html"><i class="fas fa-file-alt"></i> 页面管理</a></li>
+                <li><a href="/admin/images.html"><i class="fas fa-images"></i> 图片管理</a></li>
+                <li><a href="javascript:logout()" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出登录</a></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">夏雨店铺系统 Version <span id="app-version">...</span></div>
+    </div>
+
+    <div class="admin-content">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3>系统设置</h3>
+        </div>
+        
+        <div class="row g-4">
+            <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header">
+                        <ul class="nav nav-tabs card-header-tabs" id="settingTabs" role="tablist">
+                            <li class="nav-item">
+                                <button class="nav-link active" id="basic-tab" data-bs-toggle="tab" data-bs-target="#basic" type="button">基本设置</button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" id="member-tab" data-bs-toggle="tab" data-bs-target="#member-settings" type="button">会员设置</button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" id="notify-tab" data-bs-toggle="tab" data-bs-target="#notify" type="button">管理员订单推送</button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" id="customer-notify-tab" data-bs-toggle="tab" data-bs-target="#customer-notify" type="button">客户订单推送</button>
+                            </li> 
+                            <li class="nav-item">
+                                <button class="nav-link" id="imagebed-tab" data-bs-toggle="tab" data-bs-target="#imagebed" type="button">图床设置</button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" id="account-tab" data-bs-toggle="tab" data-bs-target="#account" type="button">商家账号</button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="tab-content" id="settingTabsContent">
+                            <div class="tab-pane fade show active" id="basic" role="tabpanel">
+                                <div class="row">
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">网站名称</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="site_name" placeholder="请输入网站名称">
+                                        <div class="input-group-text bg-light">
+                                            <input class="form-check-input mt-0" type="checkbox" id="show_site_name">
+                                            <span class="ms-2 small">前台显示</span>
+                                        </div>
+                                    </div>
+		                            </div>
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">支付宝订单标题前缀</label>
+		                                <input type="text" class="form-control" id="order_prefix" placeholder="留空则显示为：订单号：xxx">
+		                                <div class="form-text text-muted" style="font-size: 12px;">填入后普通订单显示为「前缀订单号：xxx」，购物车合并订单显示为「前缀购物车合并订单」。</div>
+		                            </div>
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">网站 Logo (图片 URL)</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="site_logo" placeholder="https://example.com/logo.png">
+                                        <div class="input-group-text bg-light">
+                                            <input class="form-check-input mt-0" type="checkbox" id="show_site_logo">
+                                            <span class="ms-2 small">前台显示</span>
+                                        </div>
+                                    </div>
+                                    <div class="form-text text-muted" style="font-size: 12px;">建议使用透明背景的 PNG 图片，推荐高度 50px 左右。</div>
+		                            </div>
+		                        </div>
+								<div class="row">
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">网站图标 (Favicon URL)</label>
+										<input type="text" class="form-control" id="site_favicon" placeholder="例如：/assets/favicon.ico">
+										<div class="form-text text-muted" style="font-size: 12px;">浏览器标签页上显示的小图标，推荐 32x32 大小的 .ico 或 .png。</div>
+		                            </div>
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">SEO 分享封面图 (OG Image)</label>
+										<div class="input-group">
+											<input type="text" class="form-control" id="seo_image" name="seo_image" placeholder="例如: https://example.com/seo-card.png">
+											<button class="btn btn-outline-secondary" type="button" onclick="uploadImage('seo_image')">上传</button>
+										</div>
+										<div class="form-text">专门用于 Telegram、微信、Twitter 等社交平台抓取显示的图片。建议使用 .png 或 .jpg 格式，尺寸建议为 1200x630 或 600x315。如果不填写，将为空白。</div>
+		                            </div>
+		                        </div>
+								<div class="mb-3">
+								    <label class="form-label">网站描述 (SEO Description)</label>
+								    <textarea class="form-control" id="site_description" rows="2" placeholder="自动发货，安全快捷"></textarea>
+								    <div class="form-text text-muted" style="font-size: 12px;">用于搜索引擎收录和社交媒体分享时的简介。</div>
+								</div>
+                                <div class="row">
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">移动端侧滑栏顶部 Logo</label>
+		                                <input type="text" class="form-control" id="mobile_sidebar_logo" placeholder="例如：/assets/mobile-logo.png">
+		                                <div class="form-text text-muted" style="font-size: 12px;">移动端展开左侧边栏时顶部显示的独立 Logo 图片。</div>
+		                            </div>
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">移动端侧滑栏 Logo 跳转链接</label>
+		                                <input type="text" class="form-control" id="mobile_sidebar_logo_link" placeholder="例如：/ 或 https://xxx.com">
+		                                <div class="form-text text-muted" style="font-size: 12px;">点击移动端侧滑栏顶部 Logo 后的跳转地址，留空则默认跳转首页。</div>
+		                            </div>
+		                        </div>
+								<h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-shield-alt text-danger"></i> 后台登录安全验证</h6>
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="admin_captcha_active">
+                                    <label class="form-check-label fw-bold" for="admin_captcha_active">开启数字+字母组合图形验证码</label>
+                                    <div class="form-text text-muted" style="font-size: 12px;">开启后，登录后台需输入随机的图形验证码。</div>
+                                </div>
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="admin_turnstile_active">
+                                    <label class="form-check-label fw-bold" for="admin_turnstile_active">开启 Cloudflare Turnstile 人机验证</label>
+                                    <div class="form-text text-muted" style="font-size: 12px;">比传统验证码更安全、更无感，防机器狗暴力破解神器。</div>
+                                </div>
+                                <div class="row">
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">Turnstile Site Key (站点密钥)</label>
+										<input type="text" class="form-control" id="turnstile_site_key" placeholder="例如：0x4AAAAAA... ">
+		                            </div>
+		                            <div class="col-md-6 mb-3">
+		                                <label class="form-label">Turnstile Secret Key (私钥)</label>
+										<div class="input-group">
+											<input type="password" class="form-control" id="turnstile_secret_key" placeholder="仅保存在后端，用于校验">
+											<button class="btn btn-outline-secondary" type="button" onclick="togglePass('turnstile_secret_key')"><i class="fas fa-eye"></i></button>
+										</div>
+		                            </div>
+		                        </div>
+                                <div class="mb-3">
+                                    <label class="form-label">前端模板风格</label>
+                                    <select class="form-select" id="theme_select">
+                                        <option value="default">默认主题 (Default)</option>
+                                        <option value="TBshop">仿淘宝 (TBshop)</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">默认公告 (将被文章公告覆盖)</label>
+                                    <textarea class="form-control" id="announce" rows="3" placeholder="请输入店铺公告..."></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">联系方式 (支持 HTML)</label>
+                                    <textarea class="form-control" id="contact_info" rows="4" placeholder="例如：<p>客服QQ：123456</p>"></textarea>
+                                </div>
+								<div class="mb-3">
+                                    <label class="form-label">自定义页脚内容 (支持 HTML)</label>
+                                    <textarea class="form-control" id="footer_html" rows="5" placeholder="例如：<div class=&quot;footer-meta&quot;>...</div>"></textarea>
+                                    <div class="form-text text-muted" style="font-size: 12px;">留空则前台将显示默认的页脚版权与链接信息。此处内容将渲染在页脚的 container 容器内。</div>
+                                </div>
+								<div class="mb-3">
+                                    <label class="form-label">自定义页脚代码 (支持 JS/HTML)</label>
+                                    <textarea class="form-control" id="custom_js" rows="3" placeholder='例如：<script src="https://xxx.xxx/widget.js"></script>'></textarea>
+                                    <div class="form-text text-muted" style="font-size: 12px;">此处填写的代码将自动加载到前台页面，可用于添加客服插件或统计代码。</div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="member-settings" role="tabpanel">
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="member_enabled">
+                                    <label class="form-check-label fw-bold" for="member_enabled">开启会员注册</label>
+                                    <div class="form-text text-muted">仅控制前台<b>注册</b>是否开放：关闭后禁止新注册，已注册会员仍可正常登录、使用余额。<b>不影响折扣</b>——会员折扣由下方「会员等级」折扣 + 商品管理里的「会员价」开关控制，自动升级由「升级规则」的金额门槛控制，均与本开关无关。</div>
+                                </div>
+                                
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-crown text-warning"></i> 会员等级与折扣</h6>
+                                <div id="member-levels-list">
+                                    <!-- 动态生成 -->
+                                </div>
+                                <button class="btn btn-outline-success btn-sm mt-2" onclick="addMemberLevel()"><i class="fas fa-plus"></i> 添加等级</button>
+                                <div class="form-text text-muted mt-2">折扣值范围 0.1-10 折，如填 9.5 表示 95 折（5% 优惠）、填 8 表示 8 折；填 10 或留空表示无折扣。等级按从上到下排列，序号越大等级越高。</div>
+                                
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-arrow-up text-info"></i> 充值自动升级规则</h6>
+                                <div id="member-upgrades-list">
+                                    <!-- 动态生成 -->
+                                </div>
+                                <button class="btn btn-outline-success btn-sm mt-2" onclick="addUpgradeRule()"><i class="fas fa-plus"></i> 添加升级规则</button>
+                                <div class="form-text text-muted mt-2">当会员累计充值金额达到设定值时，自动升级到对应等级。升级为单向（只升不降）。</div>
+                            </div>
+
+                            <div class="tab-pane fade" id="notify" role="tabpanel">
+                                <h6 class="mb-3 border-bottom pb-2"><i class="fab fa-telegram text-primary"></i> Telegram 通知</h6>
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="tg_active">
+                                    <label class="form-check-label" for="tg_active">开启 Telegram 推送</label>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Bot Token</label>
+                                    <input type="text" class="form-control" id="tg_bot_token" placeholder="123456:ABC-DEF...">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Chat ID</label>
+                                    <input type="text" class="form-control" id="tg_chat_id" placeholder="用户ID或群组ID">
+                                </div>
+
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-envelope text-info"></i> 邮件通知设置 (通用)</h6>
+                                <div class="mb-3">
+                                    <label class="form-label">接收通知的邮箱</label>
+                                    <input type="email" class="form-control" id="mail_to" placeholder="例如：123456@qq.com">
+                                    <div class="form-text text-muted" style="font-size: 12px;">Outlook 通知会发送到这个邮箱。</div>
+                                </div>
+
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fab fa-microsoft text-primary"></i> Outlook (Graph API)</h6>
+                                <div class="alert alert-info py-2 small mb-3">
+                                    <i class="fas fa-info-circle"></i> <strong>支持两种认证模式：</strong><br>
+                                    <strong>模式一（机密客户端）：</strong>适用于 Azure 后台创建的「Web」类型应用，需填写 Client ID + Client Secret + Refresh Token 三项。<br>
+                                    <strong>模式二（公共客户端）：</strong>适用于「移动和桌面应用程序」类型应用（或已开启「允许公共客户端流」的 Web 应用），仅需 Client ID + Refresh Token 两项，Client Secret 留空即可。<br>
+                                    两种模式均需在 Azure 后台为应用授予 <code>Mail.Send</code>（应用权限或委托权限）和 <code>offline_access</code> 权限，并由管理员完成授权同意。
+                                </div>
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="outlook_active">
+                                    <label class="form-check-label" for="outlook_active">开启 Outlook 原生发信</label>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Client ID (应用程序 ID)</label>
+                                    <input type="text" class="form-control" id="outlook_client_id" placeholder="Azure 后台获取">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Client Secret (客户端密码) <span class="badge bg-secondary">选填</span></label>
+                                    <input type="text" class="form-control" id="outlook_client_secret" placeholder="机密客户端填此项，公共客户端留空">
+                                    <div class="form-text text-muted" style="font-size: 12px;">机密客户端模式必须填写；公共客户端模式（无 Secret）留空即可，系统会自动适配。</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Refresh Token (刷新令牌)</label>
+                                    <input type="text" class="form-control" id="outlook_refresh_token" placeholder="需手动获取长效 Refresh Token">
+                                    <div class="form-text text-muted" style="font-size: 12px;">请确保该 Token 拥有 Mail.Send 和 offline_access 权限。公共客户端模式下 Refresh Token 不会自动轮换，过期后需手动重新获取。</div>
+                                </div>
+                                <div class="mt-3 mb-3">
+                                    <button class="btn btn-outline-primary" type="button" id="admin_outlook_test_btn" onclick="testOutlook('admin')">
+                                        <i class="fas fa-paper-plane"></i> 发送测试邮件
+                                    </button>
+                                    <span id="admin_outlook_test_result" class="ms-2 small"></span>
+                                </div>
+                                
+                            </div>
+
+                            <div class="tab-pane fade" id="customer-notify" role="tabpanel">
+                                <p class="text-muted">当客户在下单时填写了邮箱地址，并且订单发货成功时，系统将通过以下配置自动发送发货通知邮件（包含卡密）。</p>
+                                
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fab fa-microsoft text-primary"></i> Outlook (Graph API)</h6>
+                                <div class="alert alert-info py-2 small mb-3">
+                                    <i class="fas fa-info-circle"></i> <strong>支持两种认证模式（同管理员推送）：</strong><br>
+                                    <strong>模式一（机密客户端）：</strong>Client ID + Client Secret + Refresh Token 三项全填。<br>
+                                    <strong>模式二（公共客户端）：</strong>仅填 Client ID + Refresh Token，Client Secret 留空。<br>
+                                    建议使用独立的发信邮箱账户，避免与管理员推送共用同一应用和令牌。
+                                </div>
+                                <div class="mb-3 form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="customer_outlook_active">
+                                    <label class="form-check-label" for="customer_outlook_active">开启 Outlook 客户发信</label>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Client ID (应用程序 ID)</label>
+                                    <input type="text" class="form-control" id="customer_outlook_client_id" placeholder="Azure 后台获取">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Client Secret (客户端密码) <span class="badge bg-secondary">选填</span></label>
+                                    <input type="text" class="form-control" id="customer_outlook_client_secret" placeholder="机密客户端填此项，公共客户端留空">
+                                    <div class="form-text text-muted" style="font-size: 12px;">机密客户端模式必须填写；公共客户端模式（无 Secret）留空即可，系统会自动适配。</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Refresh Token (刷新令牌)</label>
+                                    <input type="text" class="form-control" id="customer_outlook_refresh_token" placeholder="需手动获取长效 Refresh Token">
+                                    <div class="form-text text-muted" style="font-size: 12px;">建议单独使用一个邮箱账户，确保该 Token 拥有 Mail.Send 和 offline_access 权限。公共客户端模式下 Refresh Token 不会自动轮换，过期后需手动重新获取。</div>
+                                </div>
+                                <div class="mt-3 mb-3">
+                                    <label class="form-label">测试收件邮箱</label>
+                                    <div class="input-group">
+                                        <input type="email" class="form-control" id="customer_outlook_test_email" placeholder="输入一个邮箱地址接收测试邮件">
+                                        <button class="btn btn-outline-primary" type="button" id="customer_outlook_test_btn" onclick="testOutlook('customer')">
+                                            <i class="fas fa-paper-plane"></i> 发送测试邮件
+                                        </button>
+                                    </div>
+                                    <span id="customer_outlook_test_result" class="small"></span>
+                                </div>
+                            </div>
+							<div class="tab-pane fade" id="imagebed" role="tabpanel">
+                                <div class="alert alert-info py-2 small">
+                                    <i class="fas fa-info-circle"></i> 配置图床服务后，可在商品/文章编辑时直接上传图片。支持 Telegram 图床和通用外部图床 API。
+                                </div>
+								<h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-toggle-on text-success"></i> 全局上传节点选择</h6>
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">当前默认使用的图床</label>
+                                    <select class="form-select border-primary" id="default_upload_provider" style="background-color: #f8faff;">
+                                        <option value="r2">Cloudflare R2 对象存储</option>
+                                        <option value="custom">通用外部图床 API</option>
+										<option value="telegram">Telegram 官方图床</option>
+                                    </select>
+                                    <div class="form-text text-muted">全站所有图片上传（商品图、文章图、图片管理）将自动使用此处选择的接口。</div>
+                                </div>
+                                <hr class="my-4">
+								<h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-cloud text-warning"></i> Cloudflare R2 对象存储</h6>
+                                <div class="alert alert-warning py-2 small">
+                                    <i class="fas fa-exclamation-triangle"></i> 使用前请先在 Cloudflare Pages 项目的 <strong>Settings &rarr; Functions &rarr; R2 bucket bindings</strong> 中添加绑定：<br>
+                                    &nbsp;&nbsp;Variable name: <code>r2</code>，R2 bucket: 选择你创建的 Bucket。<br>
+                                    &nbsp;&nbsp;同时请在 R2 Bucket 的 <strong>设置 &rarr; 公开访问</strong> 中开启公开访问，或绑定自定义域名。
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">R2 公开访问域名 (选填)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">https://</span>
+                                        <input type="text" class="form-control" id="r2_public_domain" placeholder="例如：pub-xxx.r2.dev 或 img.yourdomain.com">
+                                    </div>
+                                    <div class="form-text text-muted">如果已绑定自定义域名或开启了 r2.dev 公开访问，请填写域名部分（不带 https://）。留空则使用内置代理路由 /r2_image/ 访问图片。</div>
+                                </div>
+								<h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fab fa-telegram text-primary"></i> Telegram 图床</h6>
+                                <div class="mb-3">
+                                    <label class="form-label">Bot Token (上传用)</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control" id="tg_upload_bot_token" placeholder="123456:ABC-DEF...">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePass('tg_upload_bot_token')"><i class="fas fa-eye"></i></button>
+                                    </div>
+                                    <div class="form-text text-muted">如果与推送通知使用同一个Bot，也可直接填入相同的Token。</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Chat ID (存储频道的 ID)</label>
+                                    <input type="text" class="form-control" id="tg_upload_chat_id" placeholder="例如：-100123456789">
+                                    <div class="form-text text-muted">建议创建一个私密频道用于专门存放图片，并填入该频道的 ID。</div>
+                                </div>
+								<h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-cloud-upload-alt text-info"></i> 通用外部图床 API</h6>
+                                <div class="mb-3">
+                                    <label class="form-label">图床上传接口 (API URL)</label>
+                                    <input type="text" class="form-control" id="custom_api_url" placeholder="例如：https://img.xxx.com/api/external/upload">
+									<div class="form-text text-muted">例如：https://img.xxx.com/api/external/upload。</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">接口密钥 (Token / API Key)</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control" id="custom_api_token" placeholder="可选，如果有 Token 请填入">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePass('custom_api_token')"><i class="fas fa-eye"></i></button>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">返回 JSON 链接字段名 (选填)</label>
+                                    <input type="text" class="form-control" id="custom_api_field" placeholder="例如：url 或 data.url">
+                                    <div class="form-text text-muted">系统会自动尝试盲猜识别返回的链接。如果识别失败，请在此手动指定返回链接所在的层级字段名。</div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="account" role="tabpanel">
+                                <div class="alert alert-warning py-2 small">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    商家账号与密码存放在 D1 的 <code>site_config</code> 表，可在此查看明文并直接修改。
+                                    默认账号是 <strong>数据库预设</strong>（写在 <code>schema.sql</code>，用户名 <strong>admin</strong>、密码 <strong>123456</strong>），代码里没有任何硬编码凭据；登录后请立刻改成强密码。
+                                </div>
+                                <h6 class="mb-3 border-bottom pb-2"><i class="fas fa-user-shield text-primary"></i> 商家登录账号</h6>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">登录用户名</label>
+                                        <input type="text" class="form-control" id="account_username" placeholder="admin" autocomplete="username">
+                                        <div class="form-text text-muted">2-32 位，可含字母、数字、下划线、中划线或中文。</div>
+                                    </div>
+                                </div>
+                                <h6 class="mb-3 border-bottom pb-2 mt-4"><i class="fas fa-key text-warning"></i> 登录密码</h6>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">登录密码</label>
+                                        <div class="input-group">
+                                            <input type="password" class="form-control" id="account_password" autocomplete="new-password">
+                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('account_password')"><i class="fas fa-eye"></i></button>
+                                        </div>
+                                        <div class="form-text text-muted">6-64 位。预设密码只存哈希，首次登录成功后此处才会显示明文；点右侧眼睛可查看，直接改成新密码后点下方保存。</div>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <button class="btn btn-primary" onclick="saveAccount()"><i class="fas fa-save"></i> 保存商家账号</button>
+                                    <span id="account_save_result" class="ms-2 small"></span>
+                                </div>
+                                <hr class="my-4">
+                                <h6 class="mb-3 border-bottom pb-2"><i class="fas fa-shield-alt text-danger"></i> 说明</h6>
+                                <ul class="small text-muted mb-0">
+                                    <li>商家账号、密码与登录令牌均存放在 D1 的 <code>site_config</code> 表（<code>admin_user</code> / <code>admin_pass_hash</code> / <code>admin_pass_enc</code> / <code>admin_token</code>），部署后自动生成/预设，不依赖任何环境变量。</li>
+                                    <li>会员密码同样可以在「会员管理 → 详情」里查看明文并修改。</li>
+                                    <li>为便于查看，密码采用可逆加密保存；后台登录凭据一旦泄露，会员密码也会随之泄露，请务必保管好商家账号与备份文件。</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top" id="save-all-bar">
+                            <button class="btn btn-primary" onclick="saveSettings()"><i class="fas fa-save"></i> 保存所有设置</button>
+                            <span class="form-text ms-2">只保存上方各标签页（基本/会员/推送/图床）里的设置，不含商家账号。</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 权限与配置
+    function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+    const TOKEN = localStorage.getItem('ADMIN_TOKEN');
+    if (window.SITE_CONFIG && window.SITE_CONFIG.version) {
+        document.getElementById('app-version').innerText = window.SITE_CONFIG.version;
+    } else {
+        document.getElementById('app-version').innerText = '1.0.0';
+    }
+    function logout() { if(confirm('确定要退出登录吗？')) { localStorage.removeItem('ADMIN_TOKEN'); window.location.href = '/admin/index.html'; } }
+    
+    async function api(path, options = {}) {
+        options.headers = { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json', ...options.headers };
+        try { 
+            const res = await fetch('/api/admin/' + path, options); 
+            if(res.status === 401) { 
+                localStorage.removeItem('ADMIN_TOKEN'); 
+                window.location.replace('/admin/index.html'); 
+                return {}; 
+            } 
+            document.body.style.display = 'block';
+            return res.json(); 
+        } catch(e) { 
+            console.error(e); 
+            document.body.style.display = 'block';
+            return {}; 
+        }
+    }
+
+    // 初始化加载设置
+    async function init() {
+        try {
+            const config = await api('settings/get');
+            
+            document.getElementById('site_name').value = config.site_name || '';
+            document.getElementById('order_prefix').value = config.order_prefix || '';
+            document.getElementById('site_logo').value = config.site_logo || '';
+            document.getElementById('show_site_name').checked = (config.show_site_name === '1');
+            document.getElementById('show_site_logo').checked = (config.show_site_logo === '1');
+            document.getElementById('theme_select').value = config.theme || 'default';
+			document.getElementById('site_favicon').value = config.site_favicon || '';
+			document.getElementById('seo_image').value = config.seo_image || '';
+			document.getElementById('site_description').value = config.site_description || '';
+            document.getElementById('mobile_sidebar_logo').value = config.mobile_sidebar_logo || '';
+			document.getElementById('mobile_sidebar_logo_link').value = config.mobile_sidebar_logo_link || '';
+            document.getElementById('announce').value = config.announce || '';
+            document.getElementById('contact_info').value = config.contact_info || '';
+			document.getElementById('admin_captcha_active').checked = (config.admin_captcha_active === '1');
+            document.getElementById('admin_turnstile_active').checked = (config.admin_turnstile_active === '1');
+            document.getElementById('turnstile_site_key').value = config.turnstile_site_key || '';
+            document.getElementById('turnstile_secret_key').value = config.turnstile_secret_key || '';
+			document.getElementById('footer_html').value = config.footer_html || '';
+			document.getElementById('custom_js').value = config.custom_js || '';
+            
+            // --- 订单推送设置回显 (管理员) ---
+            document.getElementById('tg_active').checked = (config.tg_active === '1');
+            document.getElementById('tg_bot_token').value = config.tg_bot_token || '';
+            document.getElementById('tg_chat_id').value = config.tg_chat_id || '';
+
+            document.getElementById('mail_to').value = config.mail_to || '';
+            
+            // --- Outlook 回显 (管理员) ---
+            document.getElementById('outlook_active').checked = (config.outlook_active === '1');
+            document.getElementById('outlook_client_id').value = config.outlook_client_id || '';
+            document.getElementById('outlook_client_secret').value = config.outlook_client_secret || '';
+            document.getElementById('outlook_refresh_token').value = config.outlook_refresh_token || '';
+            
+            // --- [新增] 客户 Outlook 回显 ---
+            document.getElementById('customer_outlook_active').checked = (config.customer_outlook_active === '1');
+            document.getElementById('customer_outlook_client_id').value = config.customer_outlook_client_id || '';
+            document.getElementById('customer_outlook_client_secret').value = config.customer_outlook_client_secret || '';
+            document.getElementById('customer_outlook_refresh_token').value = config.customer_outlook_refresh_token || '';
+			// --- [新增] 图床回显 ---
+			document.getElementById('default_upload_provider').value = config.default_upload_provider || 'r2';
+			document.getElementById('r2_public_domain').value = config.r2_public_domain || '';
+			document.getElementById('tg_upload_bot_token').value = config.tg_upload_bot_token || '';
+            document.getElementById('tg_upload_chat_id').value = config.tg_upload_chat_id || '';
+            document.getElementById('custom_api_url').value = config.custom_api_url || '';
+            document.getElementById('custom_api_token').value = config.custom_api_token || '';
+            document.getElementById('custom_api_field').value = config.custom_api_field || '';
+            document.getElementById('member_enabled').checked = (config.member_enabled === '1');
+            try { memberLevelsData = JSON.parse(config.member_levels || '[]'); } catch(e) { memberLevelsData = []; }
+            try { upgradeRulesData = JSON.parse(config.member_upgrade_rules || '[]'); } catch(e) { upgradeRulesData = []; }
+            renderMemberLevels();
+            renderUpgradeRules();
+            // Power Automate 已删除
+            // document.getElementById('pa_active').checked = (config.pa_active === '1');
+            // document.getElementById('pa_url').value = config.pa_url || '';
+
+        } catch (e) {
+            console.warn("Initial load failed (likely empty DB):", e);
+        }
+    }
+
+    // 保存设置
+    async function saveSettings() {
+        const data = {
+            site_name: document.getElementById('site_name').value,
+            order_prefix: document.getElementById('order_prefix').value.trim(),
+            site_logo: document.getElementById('site_logo').value,
+            show_site_name: document.getElementById('show_site_name').checked ? '1' : '0',
+            show_site_logo: document.getElementById('show_site_logo').checked ? '1' : '0',
+            theme: document.getElementById('theme_select').value,
+            announce: document.getElementById('announce').value,
+            contact_info: document.getElementById('contact_info').value,
+			site_favicon: document.getElementById('site_favicon').value,
+			seo_image: document.getElementById('seo_image').value,
+			site_description: document.getElementById('site_description').value,
+            mobile_sidebar_logo: document.getElementById('mobile_sidebar_logo').value,
+			mobile_sidebar_logo_link: document.getElementById('mobile_sidebar_logo_link').value.trim(),
+			footer_html: document.getElementById('footer_html').value,
+			admin_captcha_active: document.getElementById('admin_captcha_active').checked ? '1' : '0',
+            admin_turnstile_active: document.getElementById('admin_turnstile_active').checked ? '1' : '0',
+            turnstile_site_key: document.getElementById('turnstile_site_key').value.trim(),
+            turnstile_secret_key: document.getElementById('turnstile_secret_key').value.trim(),
+			member_enabled: document.getElementById('member_enabled').checked ? '1' : '0',
+            member_levels: JSON.stringify(memberLevelsData),
+            member_upgrade_rules: JSON.stringify(upgradeRulesData),
+			custom_js: document.getElementById('custom_js').value,
+            
+            // --- 订单推送设置保存 (管理员) ---
+            tg_active: document.getElementById('tg_active').checked ? '1' : '0',
+            tg_bot_token: document.getElementById('tg_bot_token').value,
+            tg_chat_id: document.getElementById('tg_chat_id').value,
+
+            mail_to: document.getElementById('mail_to').value,
+            
+            // --- Outlook 保存 (管理员) ---
+            outlook_active: document.getElementById('outlook_active').checked ? '1' : '0',
+            outlook_client_id: document.getElementById('outlook_client_id').value,
+            outlook_client_secret: document.getElementById('outlook_client_secret').value,
+            outlook_refresh_token: document.getElementById('outlook_refresh_token').value,
+
+            // --- [新增] 客户 Outlook 保存 ---
+            customer_outlook_active: document.getElementById('customer_outlook_active').checked ? '1' : '0',
+            customer_outlook_client_id: document.getElementById('customer_outlook_client_id').value,
+            customer_outlook_client_secret: document.getElementById('customer_outlook_client_secret').value,
+            customer_outlook_refresh_token: document.getElementById('customer_outlook_refresh_token').value,
+			// --- [新增] 图床保存 ---
+			default_upload_provider: document.getElementById('default_upload_provider').value,
+			r2_public_domain: document.getElementById('r2_public_domain').value.trim(),
+			tg_upload_bot_token: document.getElementById('tg_upload_bot_token').value.trim(),
+            tg_upload_chat_id: document.getElementById('tg_upload_chat_id').value.trim(),
+			custom_api_url: document.getElementById('custom_api_url').value.trim(),
+            custom_api_token: document.getElementById('custom_api_token').value.trim(),
+            custom_api_field: document.getElementById('custom_api_field').value.trim(),
+        };
+        const res = await api('settings/save', { method: 'POST', body: JSON.stringify(data) });
+        if (res.success) {
+            alert('设置已保存！');
+        } else {
+            alert('保存失败: ' + (res.error || '未知错误'));
+        }
+    }
+// [新增] Outlook 发信测试
+    async function testOutlook(mode) {
+        const btnId = mode === 'admin' ? 'admin_outlook_test_btn' : 'customer_outlook_test_btn';
+        const resultId = mode === 'admin' ? 'admin_outlook_test_result' : 'customer_outlook_test_result';
+        const btn = document.getElementById(btnId);
+        const resultSpan = document.getElementById(resultId);
+
+        const clientId = document.getElementById(`${mode === 'admin' ? '' : 'customer_'}outlook_client_id`).value.trim();
+        const clientSecret = document.getElementById(`${mode === 'admin' ? '' : 'customer_'}outlook_client_secret`).value.trim();
+        const refreshToken = document.getElementById(`${mode === 'admin' ? '' : 'customer_'}outlook_refresh_token`).value.trim();
+
+        // 收件邮箱：管理员用 mail_to，客户用用户填写的测试邮箱
+        let toEmail = '';
+        if (mode === 'admin') {
+            toEmail = document.getElementById('mail_to').value.trim();
+            if (!toEmail) {
+                resultSpan.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> 请先填写「接收通知的邮箱」</span>';
+                return;
+            }
+        } else {
+            toEmail = document.getElementById('customer_outlook_test_email').value.trim();
+            if (!toEmail) {
+                resultSpan.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> 请填写测试收件邮箱</span>';
+                return;
+            }
+        }
+
+        if (!clientId || !refreshToken) {
+            resultSpan.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> 请填写 Client ID 和 Refresh Token</span>';
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 测试中...';
+        resultSpan.innerHTML = '<span class="text-muted">正在连接 Outlook Graph API...</span>';
+
+        try {
+            const res = await api('outlook/test', {
+                method: 'POST',
+                body: JSON.stringify({
+                    client_id: clientId,
+                    client_secret: clientSecret,
+                    refresh_token: refreshToken,
+                    to_email: toEmail
+                })
+            });
+            if (res.success) {
+                resultSpan.innerHTML = `<span class="text-success"><i class="fas fa-check-circle"></i> ${esc(res.message || '发送成功！')}</span>`;
+            } else {
+                resultSpan.innerHTML = `<span class="text-danger"><i class="fas fa-times-circle"></i> ${esc(res.error || '测试失败')}</span>`;
+            }
+        } catch (e) {
+            resultSpan.innerHTML = `<span class="text-danger"><i class="fas fa-times-circle"></i> 请求异常: ${esc(e.message)}</span>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送测试邮件';
+        }
+    }
+
+// [新增] 切换密码框显示状态
+    function togglePass(id) {
+        const input = document.getElementById(id);
+        const icon = event.currentTarget.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+
+    // === 会员设置动态管理 ===
+    let memberLevelsData = [];
+    let upgradeRulesData = [];
+
+    function renderMemberLevels() {
+        const container = document.getElementById('member-levels-list');
+        if (memberLevelsData.length === 0) {
+            container.innerHTML = '<p class="text-muted small">暂无等级配置，点击下方按钮添加。</p>';
+            return;
+        }
+        container.innerHTML = memberLevelsData.map((lv, i) => `
+            <div class="row g-2 mb-2 align-items-center" data-index="${i}">
+                <div class="col-1 text-center"><span class="badge bg-secondary">${i + 1}</span></div>
+                <div class="col-4"><input type="text" class="form-control form-control-sm" value="${esc(lv.name || '')}" placeholder="等级名称，如 VIP1" onchange="memberLevelsData[${i}].name=this.value"></div>
+                <div class="col-4"><div class="input-group input-group-sm"><input type="number" class="form-control" min="0.1" max="10" step="0.1" value="${(lv.discount || 100) / 10}" placeholder="如 8 = 8折" onchange="memberLevelsData[${i}].discount=Math.round((parseFloat(this.value)||10)*10)||100"><span class="input-group-text">折</span></div></div>
+                <div class="col-3 text-end"><button class="btn btn-outline-danger btn-sm" onclick="removeMemberLevel(${i})"><i class="fas fa-trash"></i></button></div>
+            </div>
+        `).join('');
+    }
+    function addMemberLevel() { memberLevelsData.push({ name: '', discount: 100 }); renderMemberLevels(); }
+    function removeMemberLevel(index) { memberLevelsData.splice(index, 1); renderMemberLevels(); renderUpgradeRules(); }
+
+    function renderUpgradeRules() {
+        const container = document.getElementById('member-upgrades-list');
+        if (upgradeRulesData.length === 0) {
+            container.innerHTML = '<p class="text-muted small">暂无升级规则，点击下方按钮添加。</p>';
+            return;
+        }
+        container.innerHTML = upgradeRulesData.map((rule, i) => `
+            <div class="row g-2 mb-2 align-items-center" data-index="${i}">
+                <div class="col-1 text-center"><i class="fas fa-exchange-alt text-muted"></i></div>
+                <div class="col-4"><div class="input-group input-group-sm"><input type="number" class="form-control" min="0" step="0.01" value="${esc(rule.amount || '')}" placeholder="充值金额" onchange="upgradeRulesData[${i}].amount=parseFloat(this.value)||0"><span class="input-group-text">元</span></div></div>
+                <div class="col-1 text-center"><i class="fas fa-arrow-right text-muted"></i></div>
+                <div class="col-3"><select class="form-select form-select-sm" onchange="upgradeRulesData[${i}].level=parseInt(this.value)"><option value="">选择等级</option>${memberLevelsData.map((lv, li) => `<option value="${li}" ${rule.level === li ? 'selected' : ''}>${esc(lv.name || '等级' + (li + 1))}</option>`).join('')}</select></div>
+                <div class="col-3 text-end"><button class="btn btn-outline-danger btn-sm" onclick="removeUpgradeRule(${i})"><i class="fas fa-trash"></i></button></div>
+            </div>
+        `).join('');
+    }
+    function addUpgradeRule() { upgradeRulesData.push({ amount: 0, level: '' }); renderUpgradeRules(); }
+    function removeUpgradeRule(index) { upgradeRulesData.splice(index, 1); renderUpgradeRules(); }
+
+	// [新增] 唤起图片上传并填充输入框
+    function uploadImage(inputId) {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.onchange = async function() {
+            if (!this.files.length) return;
+            const webpFile = await window.utils.convertToWebp(this.files[0]);
+            const formData = new FormData();
+            formData.append('file', webpFile);
+            try {
+                const res = await fetch('/api/admin/image/upload', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${TOKEN}` },
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.location) {
+                    document.getElementById(inputId).value = data.location;
+                    alert('图片上传成功！请记得点击底部【保存所有设置】。');
+                } else {
+                    alert('上传失败: ' + (data.error || '未知错误'));
+                }
+            } catch (e) {
+                alert('网络或请求异常: ' + e.message);
+            }
+        };
+        fileInput.click();
+    }
+    init();
+    initAccount();
+
+    // 「商家账号」标签页有自己的保存按钮，切到该页时隐藏全局的【保存所有设置】，避免误点
+    (function () {
+        const bar = document.getElementById('save-all-bar');
+        const accTab = document.getElementById('account-tab');
+        if (!bar || !accTab) return;
+        accTab.addEventListener('shown.bs.tab', () => { bar.style.display = 'none'; });
+        accTab.addEventListener('hidden.bs.tab', () => { bar.style.display = ''; });
+    })();
+
+    // --- 商家账号（存 D1，可查看明文与修改） ---
+    async function initAccount() {
+        try {
+            const r = await api('account/get');
+            if (r && r.username !== undefined) document.getElementById('account_username').value = r.username;
+            if (r && r.password !== undefined) document.getElementById('account_password').value = r.password;
+        } catch (e) { console.warn('load account failed:', e); }
+    }
+    async function saveAccount() {
+        const username = document.getElementById('account_username').value.trim();
+        const password = document.getElementById('account_password').value;
+        const tip = document.getElementById('account_save_result');
+        if (!username) { alert('请填写登录用户名'); return; }
+        if (password && password.length < 6) { alert('密码不能少于6位'); return; }
+        if (!confirm('确定保存商家账号吗？')) return;
+        const body = { username };
+        if (password) body.password = password;
+        const res = await api('account/update', { method: 'POST', body: JSON.stringify(body) });
+        if (res && res.success) {
+            tip.innerHTML = '<span class="text-success">' + esc(res.message) + '</span>';
+            alert(res.message);
+            await initAccount();
+        } else {
+            const msg = (res && res.error) ? res.error : '保存失败';
+            tip.innerHTML = '<span class="text-danger">' + esc(msg) + '</span>';
+            alert(msg);
+        }
+    }
+
+    // 移动端菜单
+    const mobileBtn = document.getElementById('mobile-menu-toggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.querySelector('.admin-overlay');
+    function toggleMenu() {
+        sidebar.classList.toggle('is-visible');
+        overlay.classList.toggle('is-visible');
+        const icon = mobileBtn.querySelector('i');
+        icon.classList.toggle('fa-bars'); icon.classList.toggle('fa-times');
+    }
+    mobileBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+    overlay.addEventListener('click', toggleMenu);
+    document.querySelectorAll('.admin-sidebar a').forEach(link => { link.addEventListener('click', () => { if (window.innerWidth <= 800) toggleMenu(); }); });
+</script>
+<script src="/admin/backup.js" data-module="settings" data-label="系统设置"></script>
+</body>
+</html>

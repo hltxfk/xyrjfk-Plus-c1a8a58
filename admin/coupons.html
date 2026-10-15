@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>优惠券 - 夏雨店铺系统</title>
+    <link rel="stylesheet" href="../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../assets/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/admin-common.css">
+    <style>
+        /* ================== 全局样式 ================== */
+        body { 
+            display: none;
+            background-color: #f4f7f6; 
+            margin: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+        }
+        
+        /* 布局主容器 */
+        .admin-container { 
+            display: flex; 
+            min-height: 100vh; 
+            width: 100%; 
+        }
+
+        /* ================== 移动端专属顶栏 ================== */
+        .admin-mobile-header {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 50px;
+            background-color: #ffffff; border-bottom: 1px solid #ddd; padding: 0 15px;
+            z-index: 1001; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .admin-mobile-header .mobile-logo a { font-size: 18px; font-weight: bold; color: #333; text-decoration: none; }
+        #mobile-menu-toggle { background: none; border: none; font-size: 20px; color: #555; padding: 5px; }
+
+        /* ================== 遮罩层 ================== */
+        .admin-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); z-index: 1001; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .admin-overlay.is-visible { display: block; opacity: 1; }
+        
+        /* ================== 左侧侧边栏 ================== */
+        .admin-sidebar {
+            width: 240px; background-color: #2c3e50; color: #ecf0f1;
+            position: fixed; height: 100%; left: 0; top: 0; z-index: 100; 
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column;
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-header {
+            padding: 20px; text-align: center; font-size: 20px; font-weight: bold;
+            border-bottom: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+        .sidebar-header a { color: #ecf0f1; text-decoration: none; }
+        .sidebar-menu-container { flex: 1; overflow-y: auto; }
+        .admin-sidebar ul { list-style: none; padding: 0; margin: 0; }
+        .admin-sidebar ul li a {
+            display: block; color: #bdc3c7; padding: 15px 20px;
+            text-decoration: none; border-left: 3px solid transparent;
+            transition: all 0.3s; font-size: 14px;
+        }
+        .admin-sidebar ul li a:hover { background-color: #34495e; color: #ffffff; }
+        .admin-sidebar ul li a.active { background-color: #e74c3c; color: #ffffff; border-left-color: #c0392b; }
+        .admin-sidebar ul li a i { margin-right: 10px; width: 20px; text-align: center; }
+        .sidebar-footer {
+            padding: 15px; text-align: center; font-size: 12px; color: #7f8c8d;
+            border-top: 1px solid #34495e; background-color: #2c3e50; flex-shrink: 0;
+        }
+
+        /* ================== 右侧内容区域 ================== */
+        .admin-content {
+            margin-left: 240px; width: calc(100% - 240px); padding: 20px;
+            transition: margin-left 0.3s; font-size: 14px;
+        }
+        .admin-content h3 { font-size: 18px; font-weight: bold; margin-bottom: 20px; }
+        .logout-btn { color: #e74c3c !important; }
+
+        /* ================== Modal (弹窗) 风格优化 (新增) ================== */
+        .modal-content {
+            border: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+            font-size: 14px; /* 强制模态框字体 14px */
+        }
+        .modal-header {
+            border-bottom: 1px solid #eee;
+            padding: 15px 20px;
+            background-color: #f8f9fa; /* 浅灰背景头 */
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+        }
+        .modal-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+        .modal-body { padding: 20px; }
+        .modal-footer {
+            border-top: 1px solid #eee;
+            padding: 12px 20px;
+            background-color: #fff;
+        }
+        /* 表单控件优化 */
+        .form-label { font-weight: 500; margin-bottom: 6px; color: #333; }
+        .form-control, .form-select {
+            font-size: 14px;
+            padding: 8px 10px;
+            border-color: #ddd;
+            border-radius: 4px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #409EFF; /* MyBlog 主题色 */
+            box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+        .btn-primary {
+            background-color: #409EFF; border-color: #409EFF;
+        }
+        .btn-primary:hover {
+            background-color: #66b1ff; border-color: #66b1ff;
+        }
+
+        /* ================== 响应式适配 ================== */
+        @media (max-width: 800px) {
+            .admin-mobile-header { display: flex; }
+            .admin-sidebar { left: -240px; z-index: 1002; }
+            .admin-sidebar.is-visible { left: 0; }
+            .admin-content { margin-left: 0; width: 100%; padding-top: 70px; }
+        }
+    </style>
+    <script>
+        if(!localStorage.getItem('ADMIN_TOKEN')) {
+            window.location.replace('/admin/index.html');
+        }
+    </script>
+</head>
+<body>
+
+<script src="../config.js"></script>
+
+<div class="admin-mobile-header">
+    <div class="mobile-logo"><a href="#">夏雨店铺系统</a></div>
+    <button id="mobile-menu-toggle"><i class="fas fa-bars"></i></button>
+</div>
+<div class="admin-overlay"></div>
+
+<div class="admin-container">
+    <div class="admin-sidebar" id="sidebar">
+        <div class="sidebar-header"><a href="/admin/dashboard.html">XYRJ Faka</a></div>
+        <div class="sidebar-menu-container">
+            <ul>
+                <li><a href="/admin/dashboard.html"><i class="fas fa-tachometer-alt"></i> 仪表盘</a></li>
+                <li><a href="/admin/categories.html"><i class="fas fa-folder"></i> 商品分类</a></li>
+                <li><a href="/admin/products.html"><i class="fas fa-box"></i> 商品管理</a></li>
+                <li><a href="/admin/cards.html"><i class="fas fa-ticket-alt"></i> 卡密管理</a></li>
+                <li><a href="/admin/orders.html"><i class="fas fa-shopping-cart"></i> 订单管理</a></li>
+                <li><a href="/admin/members.html"><i class="fas fa-users"></i> 会员管理</a></li>
+                <li><a href="/admin/coupons.html" class="active"><i class="fas fa-gift"></i> 优惠券</a></li>
+                <li><a href="/admin/payments.html"><i class="fas fa-credit-card"></i> 支付设置</a></li>
+                <li><a href="/admin/article_categories.html"><i class="fas fa-tags"></i> 文章分类</a></li>
+                <li><a href="/admin/articles.html"><i class="fas fa-newspaper"></i> 文章管理</a></li>
+                <li><a href="/admin/settings.html"><i class="fas fa-cog"></i> 系统设置</a></li>
+                <li><a href="/admin/pages.html"><i class="fas fa-file-alt"></i> 页面管理</a></li>
+                <li><a href="/admin/images.html"><i class="fas fa-images"></i> 图片管理</a></li>
+                <li><a href="javascript:logout()" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出登录</a></li>
+            </ul>
+        </div>
+        <div class="sidebar-footer">夏雨店铺系统 Version <span id="app-version">...</span></div>
+    </div>
+
+    <div class="admin-content">
+        <div class="admin-toolbar-wrap">
+            <h3>优惠券</h3>
+            <div class="admin-toolbar">
+                <select class="form-select form-select-sm" id="filter-name" style="width: 140px;" onchange="applyFilter()">
+                    <option value="">所有名称</option>
+                </select>
+                <select class="form-select form-select-sm" id="filter-value" style="width: 150px;" onchange="applyFilter()">
+                    <option value="">所有金额/折扣</option>
+                </select>
+                <select class="form-select form-select-sm" id="filter-status" style="width: 120px;" onchange="applyFilter()">
+                    <option value="">所有状态</option>
+                    <option value="enabled">启用</option>
+                    <option value="disabled">未启用</option>
+                    <option value="used">已使用</option>
+                    <option value="unused">未使用</option>
+                    <option value="invalid">失效</option>
+                </select>
+                <div class="input-group input-group-sm" style="width: 220px;">
+                    <input type="text" class="form-control" id="filter-keyword" placeholder="搜券码/名称..." onkeydown="if(event.key==='Enter')applyFilter()">
+                    <button class="btn btn-outline-secondary" type="button" onclick="applyFilter()"><i class="fas fa-search"></i></button>
+                </div>
+
+                <div class="vr mx-2"></div>
+
+                <button class="btn btn-danger btn-sm" id="batch-delete-btn" onclick="batchDeleteCoupons()" style="display: none;">
+                    <i class="fas fa-trash"></i> 批量删除 <span id="selected-count" class="badge bg-light text-dark rounded-pill ms-1">0</span>
+                </button>
+                <button class="btn btn-primary btn-sm" onclick="openModal()"><i class="fas fa-plus"></i> 新增优惠券</button>
+
+                <div class="vr mx-2"></div>
+
+                <div class="d-flex align-items-center gap-2" title="开启后，两个前台主题（默认 / 仿淘宝）都显示并可使用优惠券；关闭后都不显示且不可使用。">
+                    <i class="fas fa-ticket-alt text-secondary"></i>
+                    <span class="small text-muted text-nowrap">前台优惠券模块</span>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="coupon-module-switch" onchange="toggleCouponModule(this)">
+                    </div>
+                    <span class="small fw-semibold text-nowrap" id="coupon-module-state">…</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 40px; text-align: center;"><input class="form-check-input" type="checkbox" id="select-all"></th>
+                                <th>券码</th>
+                                <th>名称</th>
+                                <th>优惠</th>
+                                <th>使用门槛</th>
+                                <th>已用 / 上限</th>
+                                <th>每人限用</th>
+                                <th>有效期</th>
+                                <th>状态</th>
+                                <th style="text-align:center;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coupon-list"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="text-muted small mt-2">
+            优惠券在结算时抵扣，<b>可与会员折扣、批发价叠加</b>（先按“取低者”算出应付金额，再抵扣优惠券）。折扣券填 0.1-9.9（如 8.5 = 85 折，即减 15%）；立减券填金额（元）。订单删除时自动回收占用次数。
+        </div>
+    </div>
+
+<!-- 优惠券编辑弹窗 -->
+<div class="modal fade" id="coupon-modal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="coupon-modal-title">新增优惠券</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="coupon-id">
+                <div class="mb-3" id="coupon-prefix-wrap">
+                    <label class="form-label">券头（可选）</label>
+                    <input type="text" class="form-control form-control-sm" id="coupon-prefix" placeholder="如 MYFK，留空则不加券头">
+                    <div class="form-text">券头拼在每行券码前，如券头 MYFK + 券码 8888 → MYFK8888</div>
+                </div>
+                <div class="mb-3" id="coupon-codes-wrap">
+                    <label class="form-label">券码（可批量粘贴，每行一个）<span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="coupon-codes" rows="4" placeholder="每行一个券码，如：8888 / 6666 / My88（大小写保留，已存在的自动跳过）"></textarea>
+                </div>
+                <div class="mb-3" id="coupon-single-wrap" style="display:none;">
+                    <label class="form-label">券码 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="coupon-code" placeholder="4-32 位字母/数字/下划线/中划线，大小写均可，如 MyVip85">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">名称</label>
+                    <input type="text" class="form-control form-control-sm" id="coupon-name" placeholder="如 新人专享券">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">类型</label>
+                        <select class="form-select form-select-sm" id="coupon-type" onchange="updateValueHint()">
+                            <option value="fixed">立减券（元）</option>
+                            <option value="percent">折扣券（折）</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">优惠值 <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control form-control-sm" id="coupon-value" step="0.1" min="0.1" placeholder="如 5 或 8.5">
+                        <div class="form-text" id="coupon-value-hint">立减券填金额（元），如 5 = 减 5 元</div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">使用门槛（元）</label>
+                        <input type="number" class="form-control form-control-sm" id="coupon-min-amount" min="0" step="0.01" value="0">
+                        <div class="form-text">0 = 无门槛，如 10 = 10元起可使用</div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">总使用次数上限</label>
+                        <input type="number" class="form-control form-control-sm" id="coupon-max-uses" min="0" step="1" value="0">
+                        <div class="form-text">0 = 不限次数</div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">每人限用（次）</label>
+                        <input type="number" class="form-control form-control-sm" id="coupon-per-user" min="0" step="1" value="0">
+                        <div class="form-text">0 = 不限；游客按联系方式计</div>
+                    </div>
+                    <div class="col-6 d-flex align-items-end">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="coupon-enabled" checked>
+                            <label class="form-check-label" for="coupon-enabled">启用</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">生效时间</label>
+                        <input type="datetime-local" class="form-control form-control-sm" id="coupon-start-at">
+                        <div class="form-text">留空 = 立即生效</div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">失效时间</label>
+                        <input type="datetime-local" class="form-control form-control-sm" id="coupon-end-at">
+                        <div class="form-text">留空 = 长期有效</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveCoupon()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 权限与配置
+    function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+    const TOKEN = localStorage.getItem('ADMIN_TOKEN');
+    if (window.SITE_CONFIG && window.SITE_CONFIG.version) {
+        document.getElementById('app-version').innerText = window.SITE_CONFIG.version;
+    } else {
+        document.getElementById('app-version').innerText = '1.0.0';
+    }
+    function logout() { if(confirm('确定要退出登录吗？')) { localStorage.removeItem('ADMIN_TOKEN'); window.location.href = '/admin/index.html'; } }
+    async function api(path, options = {}) {
+        options.headers = { ...options.headers, 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
+        try {
+            const res = await fetch('/api/admin/' + path, options);
+            if(res.status === 401) {
+                localStorage.removeItem('ADMIN_TOKEN');
+                window.location.replace('/admin/index.html');
+                return {};
+            }
+            document.body.style.display = 'block';
+            return res.json();
+        } catch(e) {
+            console.error(e);
+            document.body.style.display = 'block';
+            return {};
+        }
+    }
+
+    // ================== 优惠券管理 ==================
+    const modal = new bootstrap.Modal(document.getElementById('coupon-modal'));
+    let allCoupons = [];
+
+    function fmtTime(ts) {
+        if (!ts) return '-';
+        return new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function fmtDiscount(c) {
+        return c.type === 'percent' ? (esc(c.value) + ' 折') : ('减 ' + esc(c.value) + ' 元');
+    }
+
+    function isInvalid(c) {
+        const nowTs = Math.floor(Date.now() / 1000);
+        return (c.end_at > 0 && c.end_at < nowTs) || (c.max_uses > 0 && (c.used_count || 0) >= c.max_uses);
+    }
+
+    function statusBadge(c) {
+        if (isInvalid(c)) return '<span class="badge bg-danger">失效</span>';
+        if (c.enabled !== 1) return '<span class="badge bg-secondary">未启用</span>';
+        return '<span class="badge bg-success">启用</span>';
+    }
+
+    // 筛选下拉选项：名称/金额折扣取自现有券数据
+    function buildFilterOptions() {
+        const nameSel = document.getElementById('filter-name');
+        const valSel = document.getElementById('filter-value');
+        const curName = nameSel.value, curVal = valSel.value;
+        const names = [...new Set(allCoupons.map(c => c.name || '').filter(Boolean))];
+        const vals = [...new Set(allCoupons.map(c => c.type + ':' + c.value))];
+        nameSel.innerHTML = '<option value="">所有名称</option>' + names.map(n => `<option value="${esc(n)}" ${n === curName ? 'selected' : ''}>${esc(n)}</option>`).join('');
+        valSel.innerHTML = '<option value="">所有金额/折扣</option>' + vals.map(v => {
+            const c = allCoupons.find(x => (x.type + ':' + x.value) === v);
+            return `<option value="${esc(v)}" ${v === curVal ? 'selected' : ''}>${fmtDiscount(c)}</option>`;
+        }).join('');
+    }
+
+    function currentFiltered() {
+        const name = document.getElementById('filter-name').value;
+        const val = document.getElementById('filter-value').value;
+        const status = document.getElementById('filter-status').value;
+        const kw = document.getElementById('filter-keyword').value.trim().toLowerCase();
+        return allCoupons.filter(c => {
+            if (name && (c.name || '') !== name) return false;
+            if (val && (c.type + ':' + c.value) !== val) return false;
+            if (status) {
+                const inv = isInvalid(c);
+                if (status === 'enabled' && !(c.enabled === 1 && !inv)) return false;
+                if (status === 'disabled' && c.enabled !== 0) return false;
+                if (status === 'used' && !(c.used_count > 0)) return false;
+                if (status === 'unused' && !(c.used_count === 0)) return false;
+                if (status === 'invalid' && !inv) return false;
+            }
+            if (kw && !String(c.code).toLowerCase().includes(kw) && !String(c.name || '').toLowerCase().includes(kw)) return false;
+            return true;
+        });
+    }
+
+    function applyFilter() { renderCoupons(currentFiltered()); }
+
+    function renderCoupons(list) {
+        const tbody = document.getElementById('coupon-list');
+        if (!Array.isArray(list) || list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">没有符合条件的优惠券</td></tr>';
+            document.getElementById('select-all').checked = false; updateBatchBtn();
+            return;
+        }
+        tbody.innerHTML = list.map(c => `
+            <tr>
+                <td style="text-align:center;"><input class="form-check-input cp-check" type="checkbox" value="${esc(c.id)}" onchange="updateBatchBtn()"></td>
+                <td><code>${esc(c.code)}</code></td>
+                <td>${esc(c.name || '-')}</td>
+                <td>${fmtDiscount(c)}</td>
+                <td>${c.min_amount > 0 ? '满 ' + c.min_amount + ' 元' : '无门槛'}</td>
+                <td>${c.used_count || 0} / ${c.max_uses > 0 ? c.max_uses : '不限'}</td>
+                <td>${c.per_user_limit > 0 ? c.per_user_limit + ' 次' : '不限'}</td>
+                <td class="small">${c.start_at ? fmtTime(c.start_at) : '即刻'}<br>~ ${c.end_at ? fmtTime(c.end_at) : '长期'}</td>
+                <td>${statusBadge(c)}</td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <button class="btn btn-sm btn-outline-primary" onclick="openModal(${c.id})" title="编辑"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-outline-info ms-1" onclick="showUsages(${c.id})" title="使用记录"><i class="fas fa-list"></i></button>
+                    <button class="btn btn-sm btn-outline-danger ms-1" onclick="deleteCoupon(${c.id})" title="删除"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        document.getElementById('select-all').checked = false;
+        updateBatchBtn();
+    }
+
+    async function loadCoupons() {
+        const tbody = document.getElementById('coupon-list');
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center">加载中...</td></tr>';
+        allCoupons = await api('coupons/list');
+        if (!Array.isArray(allCoupons)) allCoupons = [];
+        buildFilterOptions();
+        if (allCoupons.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center">暂无优惠券，点击右上角「新增优惠券」创建</td></tr>';
+            return;
+        }
+        applyFilter();
+    }
+
+    // === 批量选择/删除 ===
+    document.getElementById('select-all').addEventListener('change', function() {
+        document.querySelectorAll('.cp-check').forEach(cb => { cb.checked = this.checked; });
+        updateBatchBtn();
+    });
+    function updateBatchBtn() {
+        const n = document.querySelectorAll('.cp-check:checked').length;
+        document.getElementById('selected-count').innerText = n;
+        document.getElementById('batch-delete-btn').style.display = n > 0 ? 'inline-block' : 'none';
+    }
+    async function batchDeleteCoupons() {
+        const ids = Array.from(document.querySelectorAll('.cp-check:checked')).map(cb => parseInt(cb.value));
+        if (ids.length === 0) return;
+        if (!confirm('确定删除选中的 ' + ids.length + ' 个优惠券吗？使用记录将一并删除。')) return;
+        const btn = document.getElementById('batch-delete-btn');
+        btn.disabled = true;
+        await Promise.all(ids.map(id => api('coupon/delete', { method: 'POST', body: JSON.stringify({ id: id }) })));
+        btn.disabled = false;
+        loadCoupons();
+    }
+
+    function updateValueHint() {
+        const t = document.getElementById('coupon-type').value;
+        document.getElementById('coupon-value-hint').textContent = t === 'percent'
+            ? '折扣券填折数（0.1-9.9），如 8.5 = 85 折（减 15%）'
+            : '立减券填金额（元），如 5 = 减 5 元';
+    }
+
+    function toLocalInput(ts) {
+        const d = new Date(ts * 1000);
+        const pad = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function openModal(id = null) {
+        document.getElementById('coupon-id').value = '';
+        document.getElementById('coupon-code').value = '';
+        document.getElementById('coupon-prefix').value = '';
+        document.getElementById('coupon-codes').value = '';
+        document.getElementById('coupon-name').value = '';
+        document.getElementById('coupon-type').value = 'fixed';
+        document.getElementById('coupon-value').value = '';
+        document.getElementById('coupon-min-amount').value = '0';
+        document.getElementById('coupon-max-uses').value = '1';
+        document.getElementById('coupon-per-user').value = '1';
+        document.getElementById('coupon-start-at').value = '';
+        document.getElementById('coupon-end-at').value = '';
+        document.getElementById('coupon-enabled').checked = true;
+        updateValueHint();
+
+        if (id) {
+            // 编辑模式：隐藏券头/批量框，显示单个券码输入
+            document.getElementById('coupon-single-wrap').style.display = '';
+            document.getElementById('coupon-prefix-wrap').style.display = 'none';
+            document.getElementById('coupon-codes-wrap').style.display = 'none';
+            const c = allCoupons.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('coupon-modal-title').innerText = '编辑优惠券';
+            document.getElementById('coupon-id').value = c.id;
+            document.getElementById('coupon-code').value = c.code;
+            document.getElementById('coupon-name').value = c.name || '';
+            document.getElementById('coupon-type').value = c.type;
+            document.getElementById('coupon-value').value = c.value;
+            document.getElementById('coupon-min-amount').value = c.min_amount || 0;
+            document.getElementById('coupon-max-uses').value = c.max_uses || 0;
+            document.getElementById('coupon-per-user').value = c.per_user_limit || 0;
+            if (c.start_at) document.getElementById('coupon-start-at').value = toLocalInput(c.start_at);
+            if (c.end_at) document.getElementById('coupon-end-at').value = toLocalInput(c.end_at);
+            document.getElementById('coupon-enabled').checked = c.enabled === 1;
+            updateValueHint();
+        } else {
+            document.getElementById('coupon-modal-title').innerText = '新增优惠券（可批量）';
+            document.getElementById('coupon-single-wrap').style.display = 'none';
+            document.getElementById('coupon-prefix-wrap').style.display = '';
+            document.getElementById('coupon-codes-wrap').style.display = '';
+        }
+        modal.show();
+    }
+
+    async function saveCoupon() {
+        const id = parseInt(document.getElementById('coupon-id').value) || 0;
+        const value = parseFloat(document.getElementById('coupon-value').value);
+        if (!(value > 0)) return alert('请填写优惠值');
+        const startVal = document.getElementById('coupon-start-at').value;
+        const endVal = document.getElementById('coupon-end-at').value;
+        const payload = {
+            id: id || undefined,
+            prefix: document.getElementById('coupon-prefix').value.trim(),
+            code: id ? document.getElementById('coupon-code').value.trim() : undefined,
+            codes: id ? undefined : document.getElementById('coupon-codes').value.split('\n').map(s => s.trim()).filter(Boolean),
+            name: document.getElementById('coupon-name').value.trim(),
+            type: document.getElementById('coupon-type').value,
+            value: value,
+            min_amount: parseFloat(document.getElementById('coupon-min-amount').value) || 0,
+            max_uses: parseInt(document.getElementById('coupon-max-uses').value) || 0,
+            per_user_limit: parseInt(document.getElementById('coupon-per-user').value) || 0,
+            start_at: startVal ? Math.floor(new Date(startVal).getTime() / 1000) : 0,
+            end_at: endVal ? Math.floor(new Date(endVal).getTime() / 1000) : 0,
+            enabled: document.getElementById('coupon-enabled').checked ? 1 : 0
+        };
+        const res = await api('coupon/save', { method: 'POST', body: JSON.stringify(payload) });
+        if (res && res.success) {
+            modal.hide();
+            loadCoupons();
+            if (!id) {
+                const failed = (res.exists || 0) + (res.invalid || 0);
+                alert('添加成功 ' + (res.added || 0) + ' 个，失败 ' + failed + ' 个' +
+                    (failed ? '（已存在 ' + (res.exists || 0) + ' 个、无效 ' + (res.invalid || 0) + ' 个）' : ''));
+            }
+        }
+        else alert((res && res.error) || '保存失败');
+    }
+
+    async function deleteCoupon(id) {
+        if (!confirm('确定删除该优惠券吗？其使用记录将一并删除。')) return;
+        const res = await api('coupon/delete', { method: 'POST', body: JSON.stringify({ id: id }) });
+        if (res && res.success) loadCoupons();
+        else alert((res && res.error) || '删除失败');
+    }
+
+    async function showUsages(id) {
+        const rows = await api('coupons/usages?coupon_id=' + id);
+        if (!Array.isArray(rows) || rows.length === 0) return alert('暂无使用记录');
+        const lines = rows.slice(0, 20).map(r =>
+            fmtTime(r.created_at) + '  抵扣￥' + Number(r.discount || 0).toFixed(2) +
+            '  ' + (r.user_id ? ('会员#' + r.user_id) : (r.contact || '游客')) + '  订单 ' + (r.order_id || '-')
+        );
+        alert('最近 ' + Math.min(rows.length, 20) + ' 条使用记录（共 ' + rows.length + ' 条）：\n\n' + lines.join('\n'));
+    }
+
+    // ================== 前台优惠券模块总开关 ==================
+    // 同时控制两个前台主题（default / TBshop）：开 → 都显示且可用；关 → 都隐藏且不可用
+    function updateCouponModuleStateText(on) {
+        const el = document.getElementById('coupon-module-state');
+        if (!el) return;
+        el.innerText = on ? '已开启' : '已关闭';
+        el.style.color = on ? '#198754' : '#dc3545';
+    }
+    async function loadCouponModuleSwitch() {
+        const cfg = await api('settings/get');
+        // 未配置时默认开启，保持旧行为不变
+        const on = !(cfg && cfg.coupon_module_enabled === '0');
+        const sw = document.getElementById('coupon-module-switch');
+        if (sw) sw.checked = on;
+        updateCouponModuleStateText(on);
+    }
+    async function toggleCouponModule(sw) {
+        const on = sw.checked;
+        updateCouponModuleStateText(on);
+        sw.disabled = true;
+        const res = await api('settings/save', {
+            method: 'POST',
+            body: JSON.stringify({ coupon_module_enabled: on ? '1' : '0' })
+        });
+        sw.disabled = false;
+        if (!res || !res.success) {
+            sw.checked = !on;                 // 失败回滚
+            updateCouponModuleStateText(!on);
+            alert('保存失败，请重试');
+        }
+    }
+
+    loadCoupons();
+    loadCouponModuleSwitch();
+</script>
+<script src="/admin/backup.js" data-module="coupons" data-label="优惠券"></script>
+</body>
+</html>
