@@ -23,8 +23,8 @@ compatibility_date = "2026-10-01"
 # ─────────────────────────────────────────────────────────────────
 [[d1_databases]]
 binding = "xyfk"                 # ⚠️ 代码里写死了这个名字，不要改
-database_name = "hltx-hltxfk-plus-26-10-15"
-database_id = "eaece6d3-2136-4787-981e-c904851f509c"
+database_name = "hltx-hltxfk-plus-26-10-16"
+database_id = "c23c5df8-c44b-4f42-a458-a9834dc49dee"
 
 # ─────────────────────────────────────────────────────────────────
 # R2 存储桶  →  _worker.js 里的 env.r2
@@ -32,4 +32,4 @@ database_id = "eaece6d3-2136-4787-981e-c904851f509c"
 # ─────────────────────────────────────────────────────────────────
 [[r2_buckets]]
 binding = "r2"                   # ⚠️ 代码里写死了这个名字，不要改
-bucket_name = "hltx-hltxfk-plus-26-10-15"
+bucket_name = "hltx-hltxfk-plus-26-10-16"
