@@ -12,7 +12,7 @@ name = "hltxfk"
 
 # ⭐ 构建输出目录："." = 仓库根目录（_worker.js 所在目录）
 #    这一行是「让本文件接管线上配置」的开关，别放进下面任何 [[]] 段落里
-pages_build_output_dir = "."
+# pages_build_output_dir = "."
 
 # 运行时兼容日期
 compatibility_date = "2026-10-01"
