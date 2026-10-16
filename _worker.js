@@ -2682,8 +2682,8 @@ async function handleApi(request, env, url, ctx) {
 
             // ====== [核心网关] 统一智能上传分发接口 ======
             if (path === '/api/admin/image/upload' && method === 'POST') {
-                // 读取用户在后台设置的默认图床，如果没设置，默认走通用外部图床
-                const provider = (await db.prepare("SELECT value FROM site_config WHERE key='default_upload_provider'").first())?.value || 'custom';
+                // 读取用户在后台设置的默认图床，如果没设置，默认走 Cloudflare R2 对象存储
+                const provider = (await db.prepare("SELECT value FROM site_config WHERE key='default_upload_provider'").first())?.value || 'r2';
                 // 进行无缝内部路由重定向 (直接递归调用原本写好的具体接口，性能损耗为 0)
                 if (provider === 'r2') {
                     return handleApi(request, env, new URL('/api/admin/r2/upload', request.url), ctx);

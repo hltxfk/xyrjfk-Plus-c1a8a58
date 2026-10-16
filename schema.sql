@@ -214,7 +214,7 @@ INSERT OR IGNORE INTO site_config (key, value) VALUES
 ('theme', 'default'),
 ('site_logo', '/assets/xyrjlogo.webp'),
 ('site_favicon', '/assets/xyrjico.webp'),
-('default_upload_provider', 'custom'),
+('default_upload_provider', 'r2'),
 ('show_site_name', '0'),
 ('show_site_logo', '1'),
 ('admin_captcha_active', '1'),
