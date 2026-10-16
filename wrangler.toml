@@ -12,7 +12,7 @@ name = "hltxfk"
 
 # ⭐ 构建输出目录："." = 仓库根目录（_worker.js 所在目录）
 #    这一行是「让本文件接管线上配置」的开关，别放进下面任何 [[]] 段落里
-# pages_build_output_dir = "."
+pages_build_output_dir = "."
 
 # 运行时兼容日期
 compatibility_date = "2026-10-01"
@@ -23,8 +23,8 @@ compatibility_date = "2026-10-01"
 # ─────────────────────────────────────────────────────────────────
 [[d1_databases]]
 binding = "xyfk"                 # ⚠️ 代码里写死了这个名字，不要改
-database_name = "hltx-hltxfk-plus-26-10-16"
-database_id = "c23c5df8-c44b-4f42-a458-a9834dc49dee"
+database_name = "hltx-hltxfk-plus-26-10-15"
+database_id = "eaece6d3-2136-4787-981e-c904851f509c"
 
 # ─────────────────────────────────────────────────────────────────
 # R2 存储桶  →  _worker.js 里的 env.r2
@@ -32,4 +32,4 @@ database_id = "c23c5df8-c44b-4f42-a458-a9834dc49dee"
 # ─────────────────────────────────────────────────────────────────
 [[r2_buckets]]
 binding = "r2"                   # ⚠️ 代码里写死了这个名字，不要改
-bucket_name = "hltx-hltxfk-plus-26-10-16"
+bucket_name = "hltx-hltxfk-plus-26-10-15"
