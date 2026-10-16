@@ -267,13 +267,13 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label">从文件导入（导出卡密文件）</label>
+                    <label class="form-label">方法一：文件批量导入（导出卡密文件）</label>
                     <input type="file" class="form-control" id="import-file" accept=".txt,text/plain" onchange="onImportFile(this)">
                     <div class="form-text" id="import-file-hint">选择【导出卡密】生成的 <code>.txt</code> 文件后自动填入下方内容框：分组格式自动选中「所有规格 (全部)」，纯文本格式请手动选择目标规格。</div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">选择商品</label>
+                    <label class="form-label">方法二：选择商品</label>
                     <select class="form-select" id="import-product-select" onchange="loadImportVariants(this.value)">
                         <option value="">所有商品</option>
                     </select>
