@@ -681,12 +681,12 @@ CardABCDEF #[推荐号码]"></textarea>
     const variantInput = document.getElementById('import-variant-input');
     const variantList = document.getElementById('import-variant-list');
 
-    variantInput.addEventListener('click', () => { // 点击时也显示
-        renderImportVariantList(variantInput.value);
+    variantInput.addEventListener('click', () => { // 点击时也显示全部可选项（不按已选文字过滤）
+        renderImportVariantList('');
     });
     
     variantInput.addEventListener('focus', () => {
-        renderImportVariantList(variantInput.value);
+        renderImportVariantList(''); // 聚焦时显示全部，无需先删掉已选文字
     });
 
     variantInput.addEventListener('input', () => {
