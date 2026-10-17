@@ -165,7 +165,10 @@
 
         <!-- 我的订单 -->
         <div class="info-card section-content" id="section-orders">
-            <div class="card-heading"><i class="fas fa-shopping-bag me-2"></i>我的订单</div>
+            <div class="card-heading d-flex justify-content-between align-items-center">
+                <div><i class="fas fa-shopping-bag me-2"></i>我的订单</div>
+                <button class="btn btn-sm btn-outline-danger" onclick="batchDeleteOrders()"><i class="fas fa-trash me-1"></i>批量删除</button>
+            </div>
             <div class="alert alert-warning small py-2 d-flex align-items-start" role="alert">
                 <i class="fas fa-info-circle me-2 mt-1"></i>
                 <div>查询提示：会员中心仅显示/查询<strong>最近 3 个月（90 天）</strong>内的订单，更早的订单请联系客服处理。</div>
@@ -173,10 +176,10 @@
             <div class="table-responsive">
                 <table class="table table-striped table-hover mb-0">
                     <thead class="table-light">
-                        <tr><th>订单号</th><th>商品</th><th>规格</th><th>金额</th><th>状态</th><th>时间</th><th>操作</th></tr>
+                        <tr><th><input type="checkbox" id="select-all-orders" onclick="toggleSelectAllOrders(this)"></th><th>订单号</th><th>商品</th><th>规格</th><th>金额</th><th>状态</th><th>时间</th><th>操作</th></tr>
                     </thead>
                     <tbody id="orders-list">
-                        <tr><td colspan="7" class="text-center text-muted py-4">加载中...</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-4">加载中...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -304,7 +307,7 @@
             const list = $('#orders-list');
             list.empty();
             if (!orders || orders.length === 0) {
-                list.append('<tr><td colspan="7" class="text-center text-muted py-4">暂无订单（仅显示最近 3 个月内的订单）</td></tr>');
+                list.append('<tr><td colspan="8" class="text-center text-muted py-4">暂无订单（仅显示最近 3 个月内的订单）</td></tr>');
                 $('#order-count').text('0');
                 return;
             }
@@ -318,15 +321,17 @@
                 const shortId = o.id.substring(0, 8) + '...';
                 let action = '';
                 if (o.status === 0) {
-                    action = `<a href="/pay?id=${o.id}" class="btn btn-sm btn-outline-primary">去支付</a>`;
+                    action = `<a href="/pay?id=${o.id}" class="btn btn-sm btn-outline-primary">去支付</a> `;
                 } else if (o.cards_sent) {
                     let cards = [];
                     try { cards = JSON.parse(o.cards_sent); } catch(e) {}
                     if (Array.isArray(cards) && cards.length > 0 && typeof cards[0] === 'string') {
-                        action = `<button class="btn btn-sm btn-outline-success" onclick="showCards('${o.id}')"><i class="fas fa-key me-1"></i>查看卡密</button>`;
+                        action = `<button class="btn btn-sm btn-outline-success" onclick="showCards('${o.id}')"><i class="fas fa-key me-1"></i>查看卡密</button> `;
                     }
                 }
+                action += `<button class="btn btn-sm btn-outline-danger" onclick="deleteOrder('${o.id}')"><i class="fas fa-trash me-1"></i>删除</button>`;
                 list.append(`<tr>
+                    <td><input type="checkbox" class="order-check" value="${o.id}"></td>
                     <td><code>${shortId}</code></td>
                     <td>${o.product_name || '-'}</td>
                     <td>${o.variant_name || '-'}</td>
@@ -337,6 +342,36 @@
                 </tr>`);
             });
         } catch(e) { console.error('loadOrders error', e); }
+    }
+
+    // 删除单条订单
+    async function deleteOrder(id) {
+        if (!confirm('确定删除该订单吗？删除后不可恢复。')) return;
+        try {
+            const res = await fetch('/api/member/order/delete', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ id }) });
+            const data = await res.json();
+            if (data.error) return alert(data.error);
+            loadOrders();
+        } catch(e) { alert('删除失败，请检查网络'); }
+    }
+
+    // 全选/取消全选
+    function toggleSelectAllOrders(box) {
+        document.querySelectorAll('.order-check').forEach(c => { c.checked = box.checked; });
+    }
+
+    // 批量删除
+    async function batchDeleteOrders() {
+        const ids = Array.from(document.querySelectorAll('.order-check:checked')).map(c => c.value);
+        if (ids.length === 0) return alert('请先勾选要删除的订单');
+        if (!confirm('确定删除选中的 ' + ids.length + ' 个订单吗？删除后不可恢复。')) return;
+        try {
+            const res = await fetch('/api/member/orders/batch_delete', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ ids }) });
+            const data = await res.json();
+            if (data.error) return alert(data.error);
+            alert('已删除 ' + (data.deleted || 0) + ' 个订单');
+            loadOrders();
+        } catch(e) { alert('删除失败，请检查网络'); }
     }
 
     // 加载支付方式 (与购买商品同步，使用同一接口)

@@ -22,6 +22,8 @@ const time = () => Math.floor(Date.now() / 1000);
 const FRONT_ORDER_QUERY_DAYS = 30;
 // [订单查询限制] 会员中心（我的订单/交易记录）仅限最近 90 天（约 3 个月）
 const MEMBER_ORDER_QUERY_DAYS = 90;
+// 未支付订单超时自动关闭时长：3 小时（懒清理实现，Cloudflare Pages 无 cron）
+const ORDER_EXPIRE_SECONDS = 3 * 3600;
 const uuid = () => crypto.randomUUID().replace(/-/g, '');
 const stripCardNote = (s) => s.replace(/#\[.*?\]/g, '').trim();
 
@@ -1371,6 +1373,47 @@ function attachMemberPricing(product, variants, discount) {
     }
 }
 
+// [方式②] 超时关闭订单又收到款：记账 + 标记待发货(status=1) + 强提醒商家人工处理（发货或退款），绝不吞钱
+async function recordLatePayment(db, ctx, order, tradeRef, channelName) {
+    try {
+        await db.prepare("UPDATE orders SET status=1, paid_at=?, trade_no=? WHERE id=? AND status=-1").bind(time(), tradeRef || '', order.id).run();
+        const msg = `⚠️【超时关闭订单·收到款】请人工处理（发货或退款）
+渠道：${channelName}
+订单号：${order.id}
+商品：${order.product_name || '-'} ${order.variant_name || ''} × ${order.quantity || 1}
+金额：${order.total_amount}元
+联系方式：${order.contact || '-'}
+交易号：${tradeRef || '-'}
+说明：该订单此前因超时未支付被自动关闭，现又收到款。系统未自动发货，请核实后手动发货或退款。`;
+        await sendAdminNotify(db, ctx, `超时订单补款提醒：${order.id}`, msg);
+    } catch (e) { console.error('recordLatePayment error:', e); }
+}
+
+// 发送管理员通知（Telegram + Outlook），与订单发货通知同一套配置
+async function sendAdminNotify(db, ctx, subject, msgText) {
+    try {
+        const keys = ['tg_active','tg_bot_token','tg_chat_id','outlook_active','outlook_client_id','outlook_client_secret','outlook_refresh_token','mail_to'];
+        const ph = keys.map(() => '?').join(',');
+        const confRes = await db.prepare(`SELECT key, value FROM site_config WHERE key IN (${ph})`).bind(...keys).all();
+        const cfg = {}; (confRes.results || []).forEach(r => cfg[r.key] = r.value);
+        const notifications = [];
+        if (cfg.tg_active === '1' && cfg.tg_bot_token && cfg.tg_chat_id) {
+            notifications.push(fetch(`https://api.telegram.org/bot${cfg.tg_bot_token}/sendMessage`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: cfg.tg_chat_id, text: msgText })
+            }));
+        }
+        if (cfg.outlook_active === '1' && cfg.outlook_client_id && cfg.outlook_refresh_token && cfg.mail_to) {
+            notifications.push(sendOutlookMail(db, cfg, 'outlook', cfg.mail_to, subject, msgText));
+        }
+        if (notifications.length > 0 && ctx && ctx.waitUntil) {
+            ctx.waitUntil(Promise.all(notifications).catch(e => console.error('Admin notify error:', e)));
+        } else if (notifications.length > 0) {
+            Promise.all(notifications).catch(e => console.error('Admin notify error:', e));
+        }
+    } catch (e) { console.error('sendAdminNotify error:', e); }
+}
+
 async function handleApi(request, env, url, ctx) {
     const method = request.method;
     const path = url.pathname;
@@ -2115,6 +2158,8 @@ async function handleApi(request, env, url, ctx) {
                     whereClauses.push("status = ?");
                     params.push(parseInt(status));
                 }
+                // [懒清理] 加载订单列表时顺手关闭超时(3小时)未支付订单，保持“待支付”干净（无需 cron）
+                await db.prepare("UPDATE orders SET status=-1 WHERE status=0 AND created_at < ?").bind(time() - ORDER_EXPIRE_SECONDS).run();
                 const query = `SELECT * FROM orders WHERE ${whereClauses.join(' AND ')} ORDER BY created_at DESC LIMIT 100`;
                 
                 const { results } = await db.prepare(query).bind(...params).all();
@@ -3660,6 +3705,39 @@ async function handleApi(request, env, url, ctx) {
             return jsonRes(results);
         }
 
+        // [新增] 会员删除自己的订单（单条）
+        if (path === '/api/member/order/delete' && method === 'POST') {
+            const user = await memberAuth(request, env, db);
+            if (!user) return errRes('请先登录', 401);
+            const { id } = await request.json();
+            if (!id) return errRes('缺少订单号');
+            const o = await db.prepare('SELECT id FROM orders WHERE id=? AND user_id=?').bind(id, user.id).first();
+            if (!o) return errRes('订单不存在或无权删除');
+            await releaseCouponUsage(db, id);
+            await db.prepare('DELETE FROM orders WHERE id=? AND user_id=?').bind(id, user.id).run();
+            await db.prepare('DELETE FROM site_config WHERE key=?').bind('qr_' + id).run();
+            return jsonRes({ success: true });
+        }
+
+        // [新增] 会员批量删除自己的订单
+        if (path === '/api/member/orders/batch_delete' && method === 'POST') {
+            const user = await memberAuth(request, env, db);
+            if (!user) return errRes('请先登录', 401);
+            const { ids } = await request.json();
+            if (!Array.isArray(ids) || ids.length === 0) return errRes('未提供订单号');
+            if (ids.length > 100) return errRes('一次最多删除 100 条');
+            let deleted = 0;
+            for (const id of ids) {
+                const o = await db.prepare('SELECT id FROM orders WHERE id=? AND user_id=?').bind(id, user.id).first();
+                if (!o) continue;
+                await releaseCouponUsage(db, id);
+                await db.prepare('DELETE FROM orders WHERE id=? AND user_id=?').bind(id, user.id).run();
+                await db.prepare('DELETE FROM site_config WHERE key=?').bind('qr_' + id).run();
+                deleted++;
+            }
+            return jsonRes({ success: true, deleted });
+        }
+
         // 会员余额变动记录
         // [订单查询限制] 会员中心仅显示/查询最近 90 天（约 3 个月）的交易记录
         if (path === '/api/member/transactions' && method === 'GET') {
@@ -3781,6 +3859,8 @@ async function handleApi(request, env, url, ctx) {
             // 如果 password_encrypted 为空（旧用户），使用 user_id 作为标识
             const finalContact = isMember ? memberEmail : contact;
             const finalPassword = isMember ? (memberEncryptedPwd || ('uid_' + orderUserId)) : query_password;
+            // [懒清理] 自动关闭该联系方式名下超时(3小时)的未支付订单，释放“未支付≥2”名额（无需 cron）
+            await db.prepare("UPDATE orders SET status=-1 WHERE contact=? AND status=0 AND created_at < ?").bind(finalContact, time() - ORDER_EXPIRE_SECONDS).run();
 
             // 非会员必须验证联系方式和查单密码
             if (!isMember) {
@@ -3938,6 +4018,8 @@ async function handleApi(request, env, url, ctx) {
             // 如果 password_encrypted 为空（旧用户），使用 user_id 作为标识
             const finalContact = isMember ? memberEmail : contact;
             const finalPassword = isMember ? (memberEncryptedPwd || ('uid_' + cartUserId)) : query_password;
+            // [懒清理] 自动关闭该联系方式名下超时(3小时)的未支付订单，释放“未支付≥2”名额（无需 cron）
+            await db.prepare("UPDATE orders SET status=-1 WHERE contact=? AND status=0 AND created_at < ?").bind(finalContact, time() - ORDER_EXPIRE_SECONDS).run();
 
             // 非会员必须验证
             if (!isMember) {
@@ -4401,7 +4483,15 @@ async function handleApi(request, env, url, ctx) {
                 const trade_no = params.trade_no;
                 // 【安全修复】新增支付金额与应用ID的严格校验防篡改
                 const checkOrder = await db.prepare("SELECT * FROM orders WHERE id=? AND status=0").bind(out_trade_no).first();
-                if (!checkOrder) return new Response('fail');
+                if (!checkOrder) {
+                    // [方式②] 已超时关闭(status=-1)的订单又收到款：记账+提醒人工处理，不吞钱
+                    const closedOrder = await db.prepare("SELECT * FROM orders WHERE id=? AND status=-1").bind(out_trade_no).first();
+                    if (closedOrder && parseFloat(params.total_amount) === parseFloat(closedOrder.total_amount) && params.app_id === config.app_id) {
+                        await recordLatePayment(db, ctx, closedOrder, trade_no, '支付宝');
+                        return new Response('success');
+                    }
+                    return new Response('fail');
+                }
                 if (parseFloat(params.total_amount) !== parseFloat(checkOrder.total_amount) || params.app_id !== config.app_id) {
                     console.error('Alipay Notify: Amount or AppId mismatch');
                     return new Response('fail');
@@ -4779,7 +4869,15 @@ ${cardContentForCustomer}
                 // 2. 精确金额匹配订单 (通过发起支付时存入 trade_no 的精确 U 金额来匹配)
                 // 这样做哪怕多个人同时买同价位商品，因为尾数不同，系统也能精准发货给对的人！
                 const checkOrder = await db.prepare("SELECT * FROM orders WHERE trade_no=? AND status=0 ORDER BY created_at DESC LIMIT 1").bind(String(amount)).first();
-                if (!checkOrder) return new Response(JSON.stringify({code: 404, msg: "Order not found or paid"}));
+                if (!checkOrder) {
+                    // [方式②] 已超时关闭(status=-1)的订单又收到款（trade_no 仍是下单时的精确 U 金额）
+                    const closedOrder = await db.prepare("SELECT * FROM orders WHERE trade_no=? AND status=-1 ORDER BY created_at DESC LIMIT 1").bind(String(amount)).first();
+                    if (closedOrder && (!order_id || order_id === closedOrder.id)) {
+                        await recordLatePayment(db, ctx, closedOrder, tx_hash, 'USDT');
+                        return new Response(JSON.stringify({code: 200, msg: "OK"}));
+                    }
+                    return new Response(JSON.stringify({code: 404, msg: "Order not found or paid"}));
+                }
                 // [安全加固·M7修复] 若回调携带 order_id，必须与金额匹配到的订单一致，防止串单
                 if (order_id && order_id !== checkOrder.id) {
                     return new Response(JSON.stringify({code: 403, msg: "Order mismatch"}));
@@ -4906,7 +5004,20 @@ ${cardContentForCustomer}
 
                 // 查找对应订单和支付网关配置
                 const order = await db.prepare("SELECT * FROM orders WHERE id=? AND status=0").bind(out_trade_no).first();
-                if (!order) return new Response('success');
+                if (!order) {
+                    // [方式②] 已超时关闭(status=-1)的订单又收到款：单独验签后记账+提醒人工处理，不吞钱
+                    const closedOrder = await db.prepare("SELECT * FROM orders WHERE id=? AND status=-1").bind(out_trade_no).first();
+                    if (closedOrder) {
+                        let cCfg = null;
+                        const cGw = await db.prepare("SELECT config FROM pay_gateways WHERE type='yipay' AND active=1 AND id=?").bind(closedOrder.payment_method).first();
+                        if (cGw) cCfg = JSON.parse(cGw.config);
+                        else { const anyGw2 = await db.prepare("SELECT config FROM pay_gateways WHERE type='yipay' AND active=1").first(); if (anyGw2) cCfg = JSON.parse(anyGw2.config); }
+                        if (cCfg && (await verifyEpayCallback(cCfg, params))) {
+                            await recordLatePayment(db, ctx, closedOrder, params.trade_no, '易支付');
+                        }
+                    }
+                    return new Response('success');
+                }
 
                 // 获取易支付网关配置 (优先按订单绑定的网关，找不到再按类型兜底)
                 let gwConfig = null;
