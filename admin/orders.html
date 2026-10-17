@@ -326,6 +326,31 @@
     let currentPage = 1;
     let hasMore = true;
 
+    // ===== 支付方式显示名：余额/充值 + 网关 id/type → 网关名称 =====
+    let _gatewayMap = null;
+    async function loadGatewayMap() {
+        try {
+            const res = await api('gateways/list');
+            const list = Array.isArray(res) ? res : (res.results || res.data || []);
+            const map = {};
+            (list || []).forEach(g => {
+                if (!g) return;
+                const name = g.name || g.remark || String(g.id);
+                if (g.id !== undefined && g.id !== null) map['id:' + g.id] = name;
+                if (g.type) map['type:' + g.type] = map['type:' + g.type] || name;
+            });
+            _gatewayMap = map;
+        } catch (e) { _gatewayMap = _gatewayMap || {}; }
+        return _gatewayMap;
+    }
+    function payMethodLabel(m) {
+        if (!m) return 'Unknown';
+        if (m === 'balance') return '余额支付';
+        if (m === 'balance_recharge') return '余额充值';
+        const map = _gatewayMap || {};
+        return map['id:' + m] || map['type:' + m] || String(m);
+    }
+
     async function loadOrders(page = 1) {
         currentPage = page;
         const tbody = document.getElementById('order-list');
@@ -404,7 +429,11 @@
         document.getElementById('v-variant-name').innerText = o.variant_name || '-';
         document.getElementById('v-quantity').innerText = o.quantity || 1;
         document.getElementById('v-price').innerText = '￥' + (o.total_amount || o.price) + (o.coupon_code ? '（券 ' + o.coupon_code + ' -￥' + Number(o.coupon_discount || 0).toFixed(2) + '）' : '');
-        document.getElementById('v-payment').innerText = o.payment_method || 'Unknown';
+        const payEl = document.getElementById('v-payment');
+        payEl.innerText = payMethodLabel(o.payment_method);
+        if (!_gatewayMap && o.payment_method && o.payment_method !== 'balance' && o.payment_method !== 'balance_recharge') {
+            loadGatewayMap().then(() => { payEl.innerText = payMethodLabel(o.payment_method); });
+        }
         document.getElementById('v-contact').innerText = o.contact || '-';
         document.getElementById('v-query-password').innerText = o.query_password || '-';
         

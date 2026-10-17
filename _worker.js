@@ -2118,6 +2118,21 @@ async function handleApi(request, env, url, ctx) {
                 const query = `SELECT * FROM orders WHERE ${whereClauses.join(' AND ')} ORDER BY created_at DESC LIMIT 100`;
                 
                 const { results } = await db.prepare(query).bind(...params).all();
+                // [方案A] 会员订单：把“查单密码”显示为会员登录密码明文（与会员管理页 password_plaintext 口径一致）。
+                // 会员下单时 query_password 存的是登录密码的 AES 加密串；这里直接取会员当前登录密码并解密展示。
+                const memberPwdCache = {};
+                for (const o of results) {
+                    if (!o || !o.user_id) continue; // 游客订单的 query_password 本身就是明文，无需处理
+                    if (!(o.user_id in memberPwdCache)) {
+                        let plain = null;
+                        try {
+                            const u = await db.prepare('SELECT password_encrypted FROM users WHERE id=?').bind(o.user_id).first();
+                            if (u && u.password_encrypted) plain = await decryptPassword(u.password_encrypted, env);
+                        } catch (e) {}
+                        memberPwdCache[o.user_id] = plain || o.query_password; // 取不到明文则回退到原存储值
+                    }
+                    o.query_password = memberPwdCache[o.user_id];
+                }
                 return jsonRes(results);
             }
 
