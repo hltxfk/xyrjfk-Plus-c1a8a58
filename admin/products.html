@@ -563,7 +563,10 @@
         setTimeout(() => { vList.scrollTop = vList.scrollHeight; }, 100);
     }
 
-    function addVariantRow(v) {
+        function vcValid(c){c=String(c==null?'':c).trim();return !!c&&/^(#([0-9a-fA-F]{3,8})|[a-zA-Z]{1,25}|(rgb|rgba|hsl|hsla)\([\w\d.,%\s-]{3,50}\))$/.test(c);}
+    function vcAttr(c){c=String(c==null?'':c).trim();return vcValid(c)?` style="color:${esc(c)}"`:'';}
+    function applyRowColor(el){const row=el.closest('.variant-row');if(!row)return;const c=el.value.trim(),s=vcValid(c)?c:'';row.querySelectorAll('input.v-name, input[name="v_random_mode"], input[name="v_selection_label"]').forEach(i=>{i.style.color=s;});}
+function addVariantRow(v) {
         const vList = document.getElementById('v-list');
         const row = document.createElement('div');
         row.className = 'variant-row rounded p-3 mb-3 position-relative shadow-sm';
@@ -582,17 +585,17 @@
                 <button type="button" class="btn btn-sm btn-outline-danger" title="删除此规格" onclick="this.closest('.variant-row').remove()"><i class="fas fa-trash-alt"></i></button>
             </div>
             <div class="variant-fields-container">
-                <div class="variant-field v-name"><label class="form-label-sm">规格名称</label><input type="text" class="form-control form-control-sm v-name" value="${esc(v.name || '')}" placeholder="月卡"></div>
+                <div class="variant-field v-name"><label class="form-label-sm">规格名称</label><input type="text" class="form-control form-control-sm v-name"${vcAttr(v.color)} value="${esc(v.name || '')}" placeholder="月卡"></div>
                 <div class="variant-field" style="width: 60px;"><label class="form-label-sm">排序</label><input type="number" class="form-control form-control-sm v-sort" value="${esc(v.sort || 0)}" placeholder="0"></div>
                 <div class="variant-field" style="width: 60px; text-align:center;"><label class="form-label-sm">状态</label><div class="form-check form-switch d-flex justify-content-center"><input class="form-check-input v-active" type="checkbox" ${v.active !== 0 ? 'checked' : ''}></div></div>
-                <div class="variant-field v-color-wrap"><label class="form-label-sm">颜色</label><input type="text" class="form-control form-control-sm v-color" value="${esc(v.color || '')}" placeholder="#FFF"></div>
+                <div class="variant-field v-color-wrap"><label class="form-label-sm">颜色</label><input type="text" class="form-control form-control-sm v-color" value="${esc(v.color || '')}" placeholder="#FFF" oninput="applyRowColor(this)"></div>
                 <div class="variant-field v-mode-wrap"><label class="form-label-sm">发货模式</label><select class="form-select form-select-sm v-auto_delivery" onchange="toggleStockInput(this)"><option value="1" ${isAuto ? 'selected' : ''}>自动</option><option value="0" ${!isAuto ? 'selected' : ''}>手动</option></select></div>
                 <div class="variant-field v-image_url"><label class="form-label-sm">图片链接</label><input type="url" class="form-control form-control-sm v-image_url" value="${esc(v.image_url || '')}" placeholder="http://..."></div>
                 <div class="variant-field v-price-wrap"><label class="form-label-sm">售价</label><input type="number" step="0.01" class="form-control form-control-sm v-price" value="${esc(v.price || '')}" placeholder="0.00"></div>
                 <div class="variant-field v-wholesale_config"><label class="form-label-sm">批发 (5=3)</label><input type="text" class="form-control form-control-sm v-wholesale_config" value="${esc(wholesaleString)}" placeholder="5=3"></div>
                 <div class="variant-field v-stock-wrap"><label class="form-label-sm">库存</label><input type="number" class="form-control form-control-sm v-stock" value="${esc(v.stock || 0)}" ${isAuto ? 'disabled readonly title="自动从卡密库计算"' : ''}></div>
-                <div class="variant-field v-random_mode"><label class="form-label-sm">随机标签</label><input type="text" class="form-control form-control-sm" name="v_random_mode" value="${esc(v.random_mode_text || '')}" placeholder="默认随机"></div>
-                <div class="variant-field v-selection_label"><label class="form-label-sm">自选标签</label><input type="text" class="form-control form-control-sm" name="v_selection_label" value="${esc(v.selection_label || '')}" placeholder="自选卡密"></div>
+                <div class="variant-field v-random_mode"><label class="form-label-sm">随机标签</label><input type="text" class="form-control form-control-sm"${vcAttr(v.color)} name="v_random_mode" value="${esc(v.random_mode_text || '')}" placeholder="默认随机"></div>
+                <div class="variant-field v-selection_label"><label class="form-label-sm">自选标签</label><input type="text" class="form-control form-control-sm"${vcAttr(v.color)} name="v_selection_label" value="${esc(v.selection_label || '')}" placeholder="自选卡密"></div>
                 <div class="variant-field v-markup-wrap"><label class="form-label-sm">加价</label><input type="number" step="0.01" class="form-control form-control-sm v-custom_markup" value="${esc(v.custom_markup || 0)}"></div>
                 <div class="variant-field v-sales-wrap"><label class="form-label-sm">虚拟销量</label><input type="number" class="form-control form-control-sm v-sales_count" value="${esc(v.sales_count || 0)}"></div>
             </div>`;
